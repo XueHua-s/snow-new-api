@@ -4103,6 +4103,7 @@
     "Sampling temperature; lower is more deterministic": "Sampling temperature; lower is more deterministic",
     "Sandbox mode": "Sandbox mode",
     "Save": "Save",
+    "Save {{amount}}": "Save {{amount}}",
     "Save & Submit": "Save & Submit",
     "Save all settings": "Save all settings",
     "Save Backup Codes": "Save Backup Codes",

@@ -4103,6 +4103,7 @@
     "Sampling temperature; lower is more deterministic": "採樣溫度；越低越穩定",
     "Sandbox mode": "沙盒模式",
     "Save": "儲存",
+    "Save {{amount}}": "節省 {{amount}}",
     "Save & Submit": "儲存並提交",
     "Save all settings": "儲存所有設定",
     "Save Backup Codes": "儲存備份代碼",
