@@ -76,6 +76,7 @@
     "{{target}} test failed": "Kiểm tra {{target}} thất bại",
     "{{target}} test succeeded": "Kiểm tra {{target}} thành công",
     "{{username}} holds the {{period}} throne": "{{username}} đang giữ ngai vàng {{period}}",
+    "{{value}}% OFF": "giảm {{value}}%",
     "{{value}}ms": "{{value}} ms",
     "{{value}}s": "{{value}} s",
     "@lobehub/icons key": "@lobehub/icons khóa",

@@ -76,6 +76,7 @@
     "{{target}} test failed": "Échec du test de {{target}}",
     "{{target}} test succeeded": "Test de {{target}} réussi",
     "{{username}} holds the {{period}} throne": "{{username}} occupe le trône {{period}}",
+    "{{value}}% OFF": "{{value}} % de réduction",
     "{{value}}ms": "{{value}} ms",
     "{{value}}s": "{{value}} s",
     "@lobehub/icons key": "@lobehub/icons clé",

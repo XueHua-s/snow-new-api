@@ -78,6 +78,7 @@
     "{{username}} holds the {{period}} throne": "{{period}}王座暫由 {{username}} 佔據",
     "{{value}}ms": "{{value}} 毫秒",
     "{{value}}s": "{{value}} 秒",
+    "{{value}}折": "{{value}}折",
     "@lobehub/icons key": "@lobehub/icons 鍵",
     "@lobehub/icons key name": "@lobehub/icons 鍵名",
     "/status/": "/status/",

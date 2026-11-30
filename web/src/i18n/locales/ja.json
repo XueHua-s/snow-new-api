@@ -76,6 +76,7 @@
     "{{target}} test failed": "{{target}} のテストに失敗しました",
     "{{target}} test succeeded": "{{target}} のテストに成功しました",
     "{{username}} holds the {{period}} throne": "{{username}}が{{period}}の王座を守っています",
+    "{{value}}% OFF": "{{value}}%オフ",
     "{{value}}ms": "{{value}}ミリ秒",
     "{{value}}s": "{{value}}秒",
     "@lobehub/icons key": "@lobehub/icons キー",

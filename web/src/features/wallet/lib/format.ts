@@ -16,6 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import i18next from 'i18next'
+
+import { getCurrencyDisplay } from '@/lib/currency'
+
 import { DEFAULT_DISCOUNT_RATE } from '../constants'
 
 // ============================================================================
@@ -55,21 +59,36 @@ export function formatCurrency(amount: number | string): string {
     typeof amount === 'number' ? amount : Number.parseFloat(String(amount))
   if (!Number.isFinite(numeric)) return '-'
 
-  return `¥${new Intl.NumberFormat('zh-CN', {
+  // Follow the centralized currency display setting: only CNY renders as ¥.
+  const { meta } = getCurrencyDisplay()
+  const symbol = meta.kind === 'tokens' ? '$' : meta.symbol
+
+  return `${symbol}${new Intl.NumberFormat('zh-CN', {
     minimumFractionDigits: 0,
     maximumFractionDigits: Math.abs(numeric) >= 1 ? 2 : 4,
   }).format(numeric)}`
 }
 
 /**
- * Get discount label for display (e.g., "20% OFF")
+ * Get discount label for the preset badge.
+ *
+ * Chinese locales use the customary "折" scale (rate × 10, one decimal,
+ * trailing .0 removed: 0.95 → 9.5折, 0.9 → 9折). Other locales fall back to
+ * the equivalent percentage-off wording. Returns '' when there is no discount.
  */
 export function getDiscountLabel(discount: number): string {
-  if (discount >= DEFAULT_DISCOUNT_RATE) {
+  if (!Number.isFinite(discount) || discount >= DEFAULT_DISCOUNT_RATE) {
     return ''
   }
-  const off = Math.round((1 - discount) * 100)
-  return `${off}% OFF`
+
+  const language = i18next.language ?? ''
+  if (language.startsWith('zh')) {
+    const zhe = Number((discount * 10).toFixed(1))
+    return i18next.t('{{value}}折', { value: zhe })
+  }
+
+  const off = Number(((1 - discount) * 100).toFixed(1))
+  return i18next.t('{{value}}% OFF', { value: off })
 }
 
 /**

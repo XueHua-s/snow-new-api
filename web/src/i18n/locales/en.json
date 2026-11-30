@@ -76,6 +76,7 @@
     "{{target}} test failed": "{{target}} test failed",
     "{{target}} test succeeded": "{{target}} test succeeded",
     "{{username}} holds the {{period}} throne": "{{username}} holds the {{period}} throne",
+    "{{value}}% OFF": "{{value}}% OFF",
     "{{value}}ms": "{{value}}ms",
     "{{value}}s": "{{value}}s",
     "@lobehub/icons key": "@lobehub/icons key",

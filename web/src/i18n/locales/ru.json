@@ -76,6 +76,7 @@
     "{{target}} test failed": "Тест {{target}} не выполнен",
     "{{target}} test succeeded": "Тест {{target}} успешно выполнен",
     "{{username}} holds the {{period}} throne": "{{username}} удерживает трон {{period}}",
+    "{{value}}% OFF": "скидка {{value}}%",
     "{{value}}ms": "{{value}} мс",
     "{{value}}s": "{{value}} с",
     "@lobehub/icons key": "Ключ @lobehub/icons",
