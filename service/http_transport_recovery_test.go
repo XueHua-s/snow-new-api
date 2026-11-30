@@ -4,9 +4,11 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type recoveryTestBody struct{}
@@ -26,14 +28,27 @@ func TestRecoveryRoundTripperClosesIdleHTTP2ConnectionsOnBodyError(t *testing.T)
 	var closes atomic.Int32
 	rt := &recoveryRoundTripper{base: recoveryTestTransport{}, closeIdle: func() { closes.Add(1) }}
 	resp, err := rt.RoundTrip(&http.Request{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	_, err = io.ReadAll(resp.Body)
-	if err == nil || !strings.Contains(err.Error(), "response body closed") {
-		t.Fatalf("expected body error, got %v", err)
+	assert.ErrorContains(t, err, "response body closed")
+	assert.Equal(t, int32(1), closes.Load())
+}
+
+func TestIsRecoverableHTTP2BodyError(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "closed response body", err: errors.New("http2: response body closed"), want: true},
+		{name: "unexpected EOF sentinel", err: io.ErrUnexpectedEOF, want: true},
+		{name: "ordinary body error", err: errors.New("invalid response payload"), want: false},
+		{name: "clean EOF", err: io.EOF, want: false},
 	}
-	if got := closes.Load(); got != 1 {
-		t.Fatalf("expected one idle close, got %d", got)
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			assert.Equal(t, test.want, isRecoverableHTTP2BodyError(test.err))
+		})
 	}
 }
