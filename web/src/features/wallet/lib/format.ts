@@ -84,6 +84,8 @@ export function getDiscountLabel(discount: number): string {
   const language = i18next.language ?? ''
   if (language.startsWith('zh')) {
     const zhe = Number((discount * 10).toFixed(1))
+    // A rounded 10折 means no meaningful discount (e.g. rate 0.9993): no badge.
+    if (zhe >= 10) return ''
     return i18next.t('{{value}}折', { value: zhe })
   }
 
