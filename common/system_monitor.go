@@ -25,6 +25,7 @@ type DiskSpaceInfo struct {
 type SystemStatus struct {
 	CPUUsage    float64
 	MemoryUsage float64
+	DiskUsage   float64
 	LoadOne     float64
 	LoadFive    float64
 	LoadFifteen float64
