@@ -73,6 +73,22 @@ func getPayMoney(amount int64, group string) float64 {
 	return payMoney.InexactFloat64()
 }
 
+// isPresetTopUpAmount reports whether amount matches one of the
+// admin-configured top-up presets. An empty preset list keeps the legacy
+// behaviour (any amount at or above the minimum is accepted).
+func isPresetTopUpAmount(amount int64) bool {
+	options := operation_setting.GetPaymentSetting().AmountOptions
+	if len(options) == 0 {
+		return true
+	}
+	for _, option := range options {
+		if int64(option) == amount {
+			return true
+		}
+	}
+	return false
+}
+
 func getMinTopup() int64 {
 	minTopup := operation_setting.MinTopUp
 	if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens {
@@ -96,6 +112,10 @@ func RequestEpay(c *gin.Context) {
 	}
 	id := c.GetInt("id")
 	if rejectInvalidTopUpQuota(c, id, req.Amount) {
+		return
+	}
+	if !isPresetTopUpAmount(req.Amount) {
+		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "充值金额必须为预设档位"})
 		return
 	}
 
@@ -267,6 +287,10 @@ func RequestAmount(c *gin.Context) {
 
 	if req.Amount < getMinTopup() {
 		c.JSON(http.StatusOK, gin.H{"message": "error", "data": fmt.Sprintf("充值数量不能小于 %d", getMinTopup())})
+		return
+	}
+	if !isPresetTopUpAmount(req.Amount) {
+		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "充值金额必须为预设档位"})
 		return
 	}
 	id := c.GetInt("id")
