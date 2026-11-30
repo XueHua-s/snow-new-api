@@ -22,6 +22,7 @@ func SetApiRouter(router *gin.Engine) {
 		apiRouter.GET("/setup", controller.GetSetup)
 		apiRouter.POST("/setup", anonymousRequestBodyLimit, controller.PostSetup)
 		apiRouter.GET("/status", controller.GetStatus)
+		apiRouter.GET("/server-telemetry", controller.GetServerTelemetry)
 		apiRouter.GET("/channel-status/ws", middleware.WebSocketUserAuth(), controller.GetChannelStatusWebSocket)
 		apiRouter.GET("/channel-status/codex-usage", middleware.UserAuth(), controller.GetChannelStatusCodexUsage)
 		apiRouter.GET("/uptime/status", controller.GetUptimeKumaStatus)

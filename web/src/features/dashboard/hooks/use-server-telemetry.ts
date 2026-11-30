@@ -23,98 +23,53 @@ import {
   type ServerTelemetrySnapshot,
 } from '../server-telemetry'
 
-const SERVER_STATUS_WS_URL = 'wss://proxy.xhblog.top:9443/status/ws'
-const HEARTBEAT_TIMEOUT_MS = 3500
-const MAX_RECONNECT_DELAY_MS = 30000
+const SERVER_TELEMETRY_URL = '/api/server-telemetry'
+const POLL_INTERVAL_MS = 10000
 
 export function useServerTelemetry(): {
   snapshot: ServerTelemetrySnapshot | null
   connection: ServerTelemetryConnection
 } {
   const [snapshot, setSnapshot] = useState<ServerTelemetrySnapshot | null>(null)
-  const [connection, setConnection] =
-    useState<ServerTelemetryConnection>('connecting')
+  const [connection, setConnection] = useState<ServerTelemetryConnection>('connecting')
 
   useEffect(() => {
     let disposed = false
-    let socket: WebSocket | null = null
-    let reconnectTimer: number | undefined
-    let heartbeatTimer: number | undefined
-    let reconnectAttempt = 0
+    let timer: number | undefined
+    let hasSnapshot = false
 
-    const clearTimers = () => {
-      window.clearTimeout(reconnectTimer)
-      window.clearTimeout(heartbeatTimer)
-    }
-
-    const scheduleHeartbeatWatchdog = () => {
-      window.clearTimeout(heartbeatTimer)
-      heartbeatTimer = window.setTimeout(() => {
-        if (socket?.readyState === WebSocket.OPEN) {
-          socket.close(4000, 'telemetry heartbeat timeout')
-        }
-      }, HEARTBEAT_TIMEOUT_MS)
-    }
-
-    const connect = () => {
+    const poll = async () => {
       if (disposed || document.visibilityState === 'hidden') return
-
-      setConnection(reconnectAttempt === 0 ? 'connecting' : 'reconnecting')
-      socket = new WebSocket(SERVER_STATUS_WS_URL)
-
-      socket.addEventListener('open', () => {
-        if (disposed) return
-        reconnectAttempt = 0
-        setConnection('online')
-        scheduleHeartbeatWatchdog()
-      })
-
-      socket.addEventListener('message', (event: MessageEvent<string>) => {
-        if (disposed) return
-        try {
-          const payload: unknown = JSON.parse(String(event.data))
-          if (isServerTelemetrySnapshot(payload)) {
-            setSnapshot(payload)
-            scheduleHeartbeatWatchdog()
-          }
-        } catch {
-          // Keep the last valid snapshot; a later frame can recover the stream.
+      setConnection(hasSnapshot ? 'reconnecting' : 'connecting')
+      try {
+        const response = await fetch(SERVER_TELEMETRY_URL, { cache: 'no-store' })
+        if (!response.ok) throw new Error(`telemetry request failed: ${response.status}`)
+        const payload: unknown = await response.json()
+        if (!isServerTelemetrySnapshot(payload)) throw new Error('invalid telemetry payload')
+        if (!disposed) {
+          hasSnapshot = true
+          setSnapshot(payload)
+          setConnection('online')
         }
-      })
-
-      socket.addEventListener('error', () => socket?.close())
-      socket.addEventListener('close', () => {
-        window.clearTimeout(heartbeatTimer)
-        if (disposed || document.visibilityState === 'hidden') return
-
-        reconnectAttempt += 1
-        setConnection('reconnecting')
-        const delay = Math.min(
-          1000 * 2 ** Math.min(reconnectAttempt, 5),
-          MAX_RECONNECT_DELAY_MS
-        )
-        reconnectTimer = window.setTimeout(connect, delay)
-      })
-    }
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        clearTimers()
-        socket?.close(1000, 'dashboard hidden')
-        return
+      } catch {
+        if (!disposed) setConnection('reconnecting')
       }
-      reconnectAttempt = 0
-      connect()
+      if (!disposed && document.visibilityState !== 'hidden') {
+        timer = window.setTimeout(poll, POLL_INTERVAL_MS)
+      }
     }
 
-    connect()
-    document.addEventListener('visibilitychange', handleVisibilityChange)
+    const onVisibilityChange = () => {
+      window.clearTimeout(timer)
+      if (document.visibilityState === 'visible') void poll()
+    }
 
+    void poll()
+    document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       disposed = true
-      clearTimers()
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-      socket?.close(1000, 'dashboard closed')
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [])
 
