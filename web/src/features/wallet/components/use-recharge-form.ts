@@ -16,9 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useState, useEffect } from 'react'
-
-import { getMinTopupAmount } from '../lib'
 import type {
   PaymentMethod,
   PresetAmount,
@@ -59,30 +56,11 @@ export interface RechargeFormCardProps {
 
 export function useRechargeForm({
   topupInfo,
-  topupAmount,
-  onTopupAmountChange,
   enableWaffoTopup,
   enableWaffoPancakeTopup,
   enableCreemTopup,
   waffoPayMethods,
 }: RechargeFormCardProps) {
-  const [localAmount, setLocalAmount] = useState(topupAmount.toString())
-
-  useEffect(() => {
-    // Empty string must survive, otherwise the field can never be cleared
-    setLocalAmount((prev) =>
-      prev === '' && topupAmount === 0 ? prev : topupAmount.toString()
-    )
-  }, [topupAmount])
-
-  const handleAmountChange = (value: string) => {
-    setLocalAmount(value)
-    const numValue = Number.parseInt(value) || 0
-    if (numValue >= 0) {
-      onTopupAmountChange(numValue)
-    }
-  }
-
   const hasConfigurableTopup =
     topupInfo?.enable_online_topup ||
     topupInfo?.enable_stripe_topup ||
@@ -93,17 +71,13 @@ export function useRechargeForm({
     Array.isArray(topupInfo?.pay_methods) && topupInfo.pay_methods.length > 0
   const hasWaffoPaymentMethods =
     Array.isArray(waffoPayMethods) && waffoPayMethods.length > 0
-  const minTopup = getMinTopupAmount(topupInfo)
   const redemptionEnabled = topupInfo?.enable_redemption !== false
 
   return {
-    localAmount,
-    handleAmountChange,
     hasConfigurableTopup,
     hasAnyTopup,
     hasStandardPaymentMethods,
     hasWaffoPaymentMethods,
-    minTopup,
     redemptionEnabled,
   }
 }
