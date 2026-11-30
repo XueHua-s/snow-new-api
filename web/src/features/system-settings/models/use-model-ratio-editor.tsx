@@ -47,6 +47,7 @@ import type {
   ModelRatioVisualEditorProps,
   ModelRatioVisualEditorHandle,
 } from './model-ratio-visual-editor'
+import { useAdminCurrencySymbol } from './pricing-format'
 import { useModelPricingPersistence } from './use-model-pricing-persistence'
 import { useModelPricingRows } from './use-model-pricing-rows'
 
@@ -80,6 +81,7 @@ export function useModelRatioEditor(
   ref: React.ForwardedRef<ModelRatioVisualEditorHandle>
 ) {
   const { t } = useTranslation()
+  const currencySymbol = useAdminCurrencySymbol()
   const isMobile = useMediaQuery('(max-width: 767px)')
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editorOpen, setEditorOpen] = useState(false)
@@ -335,9 +337,10 @@ export function useModelRatioEditor(
         onDelete: handleDelete,
         onEdit: handleEdit,
         deleteDisabled: filterMode === 'unset',
+        symbol: currencySymbol,
         t,
       }),
-    [handleEdit, handleDelete, filterMode, t]
+    [currencySymbol, handleEdit, handleDelete, filterMode, t]
   )
 
   const ensurePageInRange = useCallback((pageCount: number) => {

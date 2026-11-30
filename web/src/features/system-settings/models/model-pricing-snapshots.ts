@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { splitBillingExprAndRequestRules } from '@/features/pricing/lib/billing-expr'
 
 import { safeJsonParse } from '../utils/json-parser'
-import { formatPricingNumber, getAdminCurrencySymbol } from './pricing-format'
+import { formatPricingNumber } from './pricing-format'
 
 export type ModelPricingSnapshotInput = {
   modelPrice: string
@@ -107,13 +107,13 @@ const getExpressionSummary = (
 
 export const getPriceSummary = (
   row: ModelPricingSnapshot,
-  t: (key: string) => string
+  t: (key: string) => string,
+  symbol: string
 ) => {
   if (row.billingMode === 'tiered_expr') {
     return getExpressionSummary(row, t)
   }
   if (row.billingMode === 'per-request') {
-    const symbol = getAdminCurrencySymbol()
     return row.price ? `${symbol}${row.price} / ${t('request')}` : t('Unset price')
   }
 
@@ -130,13 +130,14 @@ export const getPriceSummary = (
   ].filter(hasPricingValue).length
 
   return extraCount > 0
-    ? `${t('Input')} ${getAdminCurrencySymbol()}${inputPrice} · ${extraCount} ${t('extras')}`
-    : `${t('Input')} ${getAdminCurrencySymbol()}${inputPrice}`
+    ? `${t('Input')} ${symbol}${inputPrice} · ${extraCount} ${t('extras')}`
+    : `${t('Input')} ${symbol}${inputPrice}`
 }
 
 export const getPriceDetail = (
   row: ModelPricingSnapshot,
-  t: (key: string) => string
+  t: (key: string) => string,
+  symbol: string
 ) => {
   if (row.billingMode === 'tiered_expr') {
     return row.requestRuleExpr
@@ -152,11 +153,11 @@ export const getPriceDetail = (
 
   const details = [
     row.completionRatio &&
-      `${t('Output')} ${getAdminCurrencySymbol()}${ratioToPrice(row.completionRatio, inputPrice)}`,
+      `${t('Output')} ${symbol}${ratioToPrice(row.completionRatio, inputPrice)}`,
     row.cacheRatio &&
-      `${t('Cache')} ${getAdminCurrencySymbol()}${ratioToPrice(row.cacheRatio, inputPrice)}`,
+      `${t('Cache')} ${symbol}${ratioToPrice(row.cacheRatio, inputPrice)}`,
     row.createCacheRatio &&
-      `${t('Cache write')} ${getAdminCurrencySymbol()}${ratioToPrice(row.createCacheRatio, inputPrice)}`,
+      `${t('Cache write')} ${symbol}${ratioToPrice(row.createCacheRatio, inputPrice)}`,
   ]
     .filter(Boolean)
     .slice(0, 2)

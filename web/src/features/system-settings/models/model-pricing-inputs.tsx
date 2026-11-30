@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/input-group'
 import { cn } from '@/lib/utils'
 
-import { getAdminCurrencySymbol } from './pricing-format'
+import { useAdminCurrencySymbol } from './pricing-format'
 
 import {
   SettingsControlGroup,
@@ -38,9 +38,10 @@ export function PriceInput(props: {
   disabled?: boolean
   onChange: (value: string) => void
 }) {
+  const symbol = useAdminCurrencySymbol()
   return (
     <InputGroup>
-      <InputGroupAddon>{getAdminCurrencySymbol()}</InputGroupAddon>
+      <InputGroupAddon>{symbol}</InputGroupAddon>
       <InputGroupInput
         inputMode='decimal'
         value={props.value}
@@ -48,7 +49,7 @@ export function PriceInput(props: {
         disabled={props.disabled}
         onChange={(event) => props.onChange(event.target.value)}
       />
-      <InputGroupAddon align='inline-end'>{getAdminCurrencySymbol()}/1M</InputGroupAddon>
+      <InputGroupAddon align='inline-end'>{symbol}/1M</InputGroupAddon>
     </InputGroup>
   )
 }

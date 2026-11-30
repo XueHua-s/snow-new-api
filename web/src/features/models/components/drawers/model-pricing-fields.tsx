@@ -26,7 +26,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { getCurrencyDisplay } from '@/lib/currency'
+import { useAdminCurrencySymbol } from '@/features/system-settings/models/pricing-format'
 
 import {
   FormControl,
@@ -81,8 +81,7 @@ export function ModelPricingFields({
   setAdvancedOpen: ReturnType<typeof useModelMutateForm>['setAdvancedOpen']
 }) {
   const { t } = useTranslation()
-  const currencyMeta = getCurrencyDisplay().meta
-  const currencySymbol = currencyMeta.kind === 'tokens' ? '¥' : currencyMeta.symbol
+  const currencySymbol = useAdminCurrencySymbol()
   return (
     <SideDrawerSection>
       <h3 className='text-sm font-semibold'>{t('Pricing Configuration')}</h3>
