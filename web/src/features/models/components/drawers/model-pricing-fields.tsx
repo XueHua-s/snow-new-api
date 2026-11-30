@@ -26,6 +26,8 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { getCurrencyDisplay } from '@/lib/currency'
+
 import {
   FormControl,
   FormDescription,
@@ -79,6 +81,8 @@ export function ModelPricingFields({
   setAdvancedOpen: ReturnType<typeof useModelMutateForm>['setAdvancedOpen']
 }) {
   const { t } = useTranslation()
+  const currencyMeta = getCurrencyDisplay().meta
+  const currencySymbol = currencyMeta.kind === 'tokens' ? '¥' : currencyMeta.symbol
   return (
     <SideDrawerSection>
       <h3 className='text-sm font-semibold'>{t('Pricing Configuration')}</h3>
@@ -110,7 +114,7 @@ export function ModelPricingFields({
           name='price'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t('Fixed price (USD)')}</FormLabel>
+              <FormLabel>{t('Fixed price')} ({currencySymbol})</FormLabel>
               <FormControl>
                 <Input
                   type='text'
@@ -125,7 +129,7 @@ export function ModelPricingFields({
                 />
               </FormControl>
               <FormDescription>
-                {t('Cost in USD per request, regardless of tokens used.')}
+                {t('Cost per request, regardless of tokens used.')}
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -150,7 +154,7 @@ export function ModelPricingFields({
               <div className='flex items-center space-x-2'>
                 <RadioGroupItem value='price' id='price' />
                 <Label htmlFor='price' className='font-normal'>
-                  {t('Price mode (USD per 1M tokens)')}
+                  {t('Price mode (per 1M tokens)')}
                 </Label>
               </div>
             </RadioGroup>

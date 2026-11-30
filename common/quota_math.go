@@ -8,12 +8,13 @@ import (
 )
 
 // Quota conversions are centralized here so every billing path shares one
-// saturation + logging policy. Quota columns (user/token/log) are 32-bit
-// integers in the database, so an oversized product must clamp to the int32
-// range instead of wrapping around and turning a charge into a credit.
+// saturation + logging policy. Quota columns are bigint in the database, so
+// the ceiling is set to a 64-bit-safe value that still fits exactly in a
+// JavaScript number (<= 2^53); an oversized product clamps instead of wrapping
+// around and turning a charge into a credit.
 const (
-	MaxQuota = math.MaxInt32
-	MinQuota = math.MinInt32
+	MaxQuota = 9_000_000_000_000_000
+	MinQuota = -MaxQuota
 )
 
 // QuotaClampKind identifies why a quota conversion had to be saturated.
