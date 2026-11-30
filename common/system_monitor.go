@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/shirou/gopsutil/cpu"
+	"github.com/shirou/gopsutil/load"
 	"github.com/shirou/gopsutil/mem"
 )
 
@@ -24,7 +25,11 @@ type DiskSpaceInfo struct {
 type SystemStatus struct {
 	CPUUsage    float64
 	MemoryUsage float64
-	DiskUsage   float64
+	LoadOne     float64
+	LoadFive    float64
+	LoadFifteen float64
+	MemoryTotal uint64
+	MemoryUsed  uint64
 }
 
 var latestSystemStatus atomic.Value
@@ -64,6 +69,13 @@ func updateSystemStatus() {
 	memInfo, err := mem.VirtualMemory()
 	if err == nil {
 		status.MemoryUsage = memInfo.UsedPercent
+		status.MemoryTotal = memInfo.Total
+		status.MemoryUsed = memInfo.Used
+	}
+	if loadInfo, err := load.Avg(); err == nil {
+		status.LoadOne = loadInfo.Load1
+		status.LoadFive = loadInfo.Load5
+		status.LoadFifteen = loadInfo.Load15
 	}
 
 	// Disk
@@ -78,4 +90,10 @@ func updateSystemStatus() {
 // GetSystemStatus 获取当前系统状态
 func GetSystemStatus() SystemStatus {
 	return latestSystemStatus.Load().(SystemStatus)
+}
+
+// RefreshSystemStatus takes an immediate sample for the public overview.
+func RefreshSystemStatus() SystemStatus {
+	updateSystemStatus()
+	return GetSystemStatus()
 }

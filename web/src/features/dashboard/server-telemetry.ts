@@ -80,6 +80,11 @@ export type ServerTelemetrySnapshot = {
     usedBytes: number
     usagePercent: number
   }
+  load?: {
+    one: number
+    five: number
+    fifteen: number
+  }
   docker: {
     health: TelemetryHealth
     version: string | null
@@ -181,6 +186,7 @@ export function isServerTelemetrySnapshot(
   const cpu = value.cpu
   const memory = value.memory
   const docker = value.docker
+  const load = value.load
   return (
     isFiniteNumber(value.generatedAtEpochSeconds) &&
     isRecord(system) &&
@@ -198,6 +204,11 @@ export function isServerTelemetrySnapshot(
     isFiniteNumber(memory.totalBytes) &&
     isFiniteNumber(memory.usedBytes) &&
     isFiniteNumber(memory.usagePercent) &&
+    (load === undefined ||
+      (isRecord(load) &&
+        isFiniteNumber(load.one) &&
+        isFiniteNumber(load.five) &&
+        isFiniteNumber(load.fifteen))) &&
     isRecord(docker) &&
     isTelemetryHealth(docker.health) &&
     (docker.version === null || typeof docker.version === 'string') &&
