@@ -37,9 +37,12 @@ export function useServerTelemetry(): {
     let disposed = false
     let timer: number | undefined
     let hasSnapshot = false
+    // Read visibility through a helper so TS's narrowing of the earlier
+    // visibilityState comparison does not leak across the awaited request.
+    const isDocumentHidden = () => document.visibilityState === 'hidden'
 
     const poll = async () => {
-      if (disposed || document.visibilityState === 'hidden') return
+      if (disposed || isDocumentHidden()) return
       setConnection(hasSnapshot ? 'reconnecting' : 'connecting')
       try {
         const response = await fetch(SERVER_TELEMETRY_URL, { cache: 'no-store' })
@@ -54,7 +57,7 @@ export function useServerTelemetry(): {
       } catch {
         if (!disposed) setConnection('reconnecting')
       }
-      if (!disposed && document.visibilityState !== 'hidden') {
+      if (!disposed && !isDocumentHidden()) {
         timer = window.setTimeout(poll, POLL_INTERVAL_MS)
       }
     }

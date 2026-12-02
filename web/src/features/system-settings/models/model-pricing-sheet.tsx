@@ -61,6 +61,7 @@ import {
   type ModelRatioData,
 } from './model-pricing-core'
 import { PriceInput, PriceLane } from './model-pricing-inputs'
+import { useAdminCurrencySymbol } from './pricing-format'
 import { TieredPricingEditor } from './tiered-pricing-editor'
 import { useModelPricingPanel } from './use-model-pricing-panel'
 
@@ -124,6 +125,7 @@ export const ModelPricingEditorPanel = forwardRef<
   ref: React.ForwardedRef<ModelPricingEditorPanelHandle>
 ) {
   const { t } = useTranslation()
+  const currencySymbol = useAdminCurrencySymbol()
   const {
     pricingMode,
     promptPrice,
@@ -234,7 +236,7 @@ export const ModelPricingEditorPanel = forwardRef<
                           onChange={handlePromptPriceChange}
                         />
                         <FieldDescription>
-                          {t('USD price per 1M input tokens.')}
+                          {t('Price per 1M input tokens.')}
                         </FieldDescription>
                       </Field>
 
@@ -277,7 +279,7 @@ export const ModelPricingEditorPanel = forwardRef<
                               <FieldLabel>{t('Fixed price')}</FieldLabel>
                               <FormControl>
                                 <InputGroup>
-                                  <InputGroupAddon>$</InputGroupAddon>
+                                  <InputGroupAddon>{currencySymbol}</InputGroupAddon>
                                   <InputGroupInput
                                     inputMode='decimal'
                                     placeholder='0.01'
@@ -296,7 +298,7 @@ export const ModelPricingEditorPanel = forwardRef<
                               </FormControl>
                               <FieldDescription>
                                 {t(
-                                  'Cost in USD per request, regardless of tokens used.'
+                                  'Cost per request, regardless of tokens used.'
                                 )}
                               </FieldDescription>
                               <FormMessage />

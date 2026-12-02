@@ -99,21 +99,6 @@ func newRelayHTTPTransport() *http.Transport {
 }
 
 func newRelayHTTPClient(transport http.RoundTripper) *http.Client {
-	// Wrap only HTTP/2-capable transports. Keeping HTTP/1.1 transports concrete
-	// preserves their existing behavior and compatibility with callers.
-	isHTTP2 := false
-	if _, ok := transport.(*shardedRoundTripper); ok {
-		isHTTP2 = true
-	} else if t, ok := transport.(*http.Transport); ok {
-		isHTTP2 = t.ForceAttemptHTTP2 && len(t.TLSNextProto) == 0
-	}
-	if isHTTP2 {
-		closeIdle := func() {}
-		if closer, ok := transport.(interface{ CloseIdleConnections() }); ok {
-			closeIdle = closer.CloseIdleConnections
-		}
-		transport = &recoveryRoundTripper{base: transport, closeIdle: closeIdle}
-	}
 	client := &http.Client{
 		Transport:     transport,
 		CheckRedirect: checkRedirect,
@@ -337,8 +322,12 @@ func newHTTPClientFromTransportFactory(policy HTTPTransportPolicy, factory func(
 		policy.Shards = 1
 	}
 	if policy.Protocol == dto.HTTPProtocolHTTP1 || policy.Shards == 1 {
-		transport := factory()
-		applyHTTPTransportPolicy(transport, policy)
+		baseTransport := factory()
+		applyHTTPTransportPolicy(baseTransport, policy)
+		var transport http.RoundTripper = baseTransport
+		if policy.Protocol != dto.HTTPProtocolHTTP1 {
+			transport = wrapHTTP2Recovery(transport)
+		}
 		return newRelayHTTPClient(transport)
 	}
 	shardedFactory := func() *http.Transport {
@@ -346,15 +335,20 @@ func newHTTPClientFromTransportFactory(policy HTTPTransportPolicy, factory func(
 		applyHTTPTransportPolicy(transport, policy)
 		return transport
 	}
-	return newRelayHTTPClient(newShardedRoundTripper(policy, shardedFactory))
+	transport := newShardedRoundTripper(policy, shardedFactory)
+	return newRelayHTTPClient(wrapHTTP2Recovery(transport))
 }
 
 func newDirectHTTPClient(policy HTTPTransportPolicy, tlsConfig *tls.Config) *http.Client {
 	client, err := newHTTPClientFromPolicy(policy, nil, tlsConfig)
 	if err != nil {
 		// Direct clients cannot fail proxy configuration.
-		transport := newRelayHTTPTransport()
-		applyHTTPTransportPolicy(transport, policy)
+		baseTransport := newRelayHTTPTransport()
+		applyHTTPTransportPolicy(baseTransport, policy)
+		var transport http.RoundTripper = baseTransport
+		if policy.Protocol != dto.HTTPProtocolHTTP1 {
+			transport = wrapHTTP2Recovery(transport)
+		}
 		return newRelayHTTPClient(transport)
 	}
 	return client

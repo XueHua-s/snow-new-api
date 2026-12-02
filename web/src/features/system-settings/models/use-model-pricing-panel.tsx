@@ -47,13 +47,17 @@ import type {
   ModelPricingEditorPanelProps,
   ModelPricingEditorPanelHandle,
 } from './model-pricing-sheet'
-import { formatPricingNumber } from './pricing-format'
+import {
+  formatPricingNumber,
+  useAdminCurrencySymbol,
+} from './pricing-format'
 
 export function useModelPricingPanel(
   { editData, onSave }: ModelPricingEditorPanelProps,
   ref: React.ForwardedRef<ModelPricingEditorPanelHandle>
 ) {
   const { t } = useTranslation()
+  const currencySymbol = useAdminCurrencySymbol()
   const [pricingMode, setPricingMode] = useState<PricingMode>('per-token')
   const [promptPrice, setPromptPrice] = useState('')
   const [lanePrices, setLanePrices] = useState<Record<LaneKey, string>>({
@@ -257,10 +261,12 @@ export function useModelPricingPanel(
         promptPrice,
         lanePrices,
         laneEnabled,
-        t
+        t,
+        currencySymbol
       ),
     [
       billingExpr,
+      currencySymbol,
       laneEnabled,
       lanePrices,
       pricingMode,

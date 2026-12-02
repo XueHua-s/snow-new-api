@@ -43,6 +43,7 @@ type BuildModelRatioColumnsOptions = {
   onDelete: (name: string) => void
   onEdit: (model: ModelRow) => void
   deleteDisabled?: boolean
+  symbol: string
   t: (key: string) => string
 }
 
@@ -50,6 +51,7 @@ export function buildModelRatioColumns({
   onDelete,
   onEdit,
   deleteDisabled,
+  symbol,
   t,
 }: BuildModelRatioColumnsOptions): ColumnDef<ModelRow>[] {
   return [
@@ -130,16 +132,16 @@ export function buildModelRatioColumns({
       cell: ({ row }) => (
         <div className='flex min-w-0 flex-col gap-1'>
           <span className='truncate font-medium'>
-            {getPriceSummary(row.original, t)}
+            {getPriceSummary(row.original, t, symbol)}
           </span>
           <span className='text-muted-foreground truncate text-xs'>
-            {getPriceDetail(row.original, t)}
+            {getPriceDetail(row.original, t, symbol)}
           </span>
         </div>
       ),
       sortingFn: (rowA, rowB) =>
-        getPriceSummary(rowA.original, t).localeCompare(
-          getPriceSummary(rowB.original, t)
+        getPriceSummary(rowA.original, t, symbol).localeCompare(
+          getPriceSummary(rowB.original, t, symbol)
         ),
       meta: { label: t('Price summary') },
     },

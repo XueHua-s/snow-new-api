@@ -16,6 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { getCurrencyDisplay } from '@/lib/currency'
+import { useSystemConfigStore } from '@/stores/system-config-store'
+
 const DISPLAY_DECIMALS = 12
 const SNAP_DECIMALS = 8
 const SNAP_EPSILON = 1e-12
@@ -58,4 +61,17 @@ export function formatPricingNumber(value: unknown): string {
 
   const normalized = snapFloatDrift(num)
   return Number.parseFloat(normalized.toFixed(DISPLAY_DECIMALS)).toString()
+}
+
+
+/** Currency symbol used by the admin pricing editors (follows the site setting). */
+export function getAdminCurrencySymbol(): string {
+  const { meta } = getCurrencyDisplay()
+  return meta.kind === 'tokens' ? '¥' : meta.symbol
+}
+
+/** Reactive variant for React components so the symbol updates after config load. */
+export function useAdminCurrencySymbol(): string {
+  useSystemConfigStore((state) => state.config.currency)
+  return getAdminCurrencySymbol()
 }

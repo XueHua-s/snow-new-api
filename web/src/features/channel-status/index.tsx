@@ -35,7 +35,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
 import { SectionPageLayout } from '../../components/layout/components/section-page-layout'
-import { CodexChannelUsageSection } from './components/codex-channel-usage-section'
 import { ModelStatusCard } from './components/model-status-card'
 import { useChannelStatusSocket } from './hooks/use-channel-status-socket'
 import { CHANNEL_STATUS_WINDOWS, formatTTFT, groupModels } from './lib'
@@ -220,8 +219,6 @@ export function ChannelStatus() {
             />
           </div>
 
-          <CodexChannelUsageSection />
-
           <div className='text-muted-foreground pt-2 text-sm font-semibold'>
             {t('Group and model status')}
           </div>
@@ -255,9 +252,16 @@ export function ChannelStatus() {
                       ? t('Available models')
                       : section.section}
                   </span>
-                  <span className='text-muted-foreground text-xs font-normal'>
-                    {section.description && `${section.description} · `}
-                    {t('{{count}} models', { count: section.modelCount })}
+                  <span className='text-muted-foreground flex flex-wrap items-center justify-end gap-1.5 text-xs font-normal'>
+                    {section.description && (
+                      <span className='inline-flex items-center gap-1'>
+                        <span>{t('Groups')}:</span>
+                        <span className='text-foreground/80'>
+                          {section.description}
+                        </span>
+                      </span>
+                    )}
+                    <span>{t('{{count}} models', { count: section.modelCount })}</span>
                   </span>
                 </CardTitle>
               </CardHeader>

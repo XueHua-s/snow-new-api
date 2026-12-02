@@ -44,6 +44,17 @@ function formatCompactLatency(ms: number): string {
   return `${formatCompactNumber(ms)}ms`
 }
 
+function getStatusBarClass(
+  hasData: boolean,
+  rate: number | null,
+  index: number
+): string {
+  if (!hasData || rate == null) {
+    return index === 0 ? 'bg-muted-foreground/10' : 'bg-muted-foreground/15'
+  }
+  return getSuccessRateDotClass(rate)
+}
+
 function formatCompactThroughput(tps: number): string {
   if (!Number.isFinite(tps) || tps <= 0) return '—'
   if (tps >= 1_000) return `${formatCompactNumber(tps / 1_000)}Kt`
@@ -55,14 +66,13 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
 ) {
   const { t } = useTranslation()
 
-  if (!props.perf) {
-    return null
-  }
-
-  const { avg_latency_ms, avg_tps, success_rate } = props.perf
+  const hasData = Boolean(props.perf)
+  const avg_latency_ms = props.perf?.avg_latency_ms ?? 0
+  const avg_tps = props.perf?.avg_tps ?? 0
+  const success_rate = props.perf?.success_rate ?? 0
 
   const recentRates =
-    props.perf.recent_success_rates?.filter((rate) => Number.isFinite(rate)) ??
+    props.perf?.recent_success_rates?.filter((rate) => Number.isFinite(rate)) ??
     []
   const statusRates =
     recentRates.length > 0 ? recentRates.slice(-3) : [success_rate]
@@ -74,7 +84,7 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
   return (
     <div
       className={cn(
-        'hidden w-[132px] grid-cols-[38px_48px_30px] gap-x-2 text-right tabular-nums min-[460px]:grid',
+        'grid w-[132px] grid-cols-[38px_48px_30px] gap-x-2 text-right tabular-nums',
         props.className
       )}
     >
@@ -95,7 +105,11 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
         </div>
       </div>
       <div
-        title={`${t('Success rate')}: ${success_rate.toFixed(1)}%`}
+        title={
+          hasData
+            ? `${t('Success rate')}: ${success_rate.toFixed(1)}%`
+            : t('No performance data yet')
+        }
         className='min-w-0'
       >
         <div className='text-muted-foreground/55 truncate text-[10px] leading-4'>
@@ -104,17 +118,13 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
         <div className='flex h-4 items-center justify-end gap-0.5'>
           {statusBars.map((rate, index) => (
             <span
-              key={`${index}-${rate ?? 'empty'}`}
+              key={['bar-a', 'bar-b', 'bar-c'][index] ?? `bar-${index}`}
               className={cn(
                 'w-1 rounded-full',
                 index === 0 && 'h-2',
                 index === 1 && 'h-2.5',
                 index === 2 && 'h-3',
-                rate == null
-                  ? index === 0
-                    ? 'bg-muted-foreground/10'
-                    : 'bg-muted-foreground/15'
-                  : getSuccessRateDotClass(rate)
+                getStatusBarClass(hasData, rate, index)
               )}
             />
           ))}
