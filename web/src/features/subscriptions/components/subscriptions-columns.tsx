@@ -23,7 +23,10 @@ import { useTranslation } from 'react-i18next'
 import { GroupBadge } from '@/components/group-badge'
 import { StatusBadge } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
-import { formatQuota } from '@/lib/format'
+import {
+  formatLocalCurrencyAmount,
+  formatQuotaWithCurrency,
+} from '@/lib/currency'
 
 import { BadgeCell } from '../../../components/data-table/core/badge-cell'
 import { formatDuration, formatResetPeriod } from '../lib/format'
@@ -69,7 +72,9 @@ export function useSubscriptionsColumns(): ColumnDef<PlanRecord>[] {
         header: t('Price'),
         cell: ({ row }) => (
           <span className='font-semibold text-emerald-600'>
-            ${Number(row.original.plan.price_amount || 0).toFixed(2)}
+            {formatLocalCurrencyAmount(
+              Number(row.original.plan.price_amount || 0)
+            )}
           </span>
         ),
         size: 100,
@@ -168,7 +173,7 @@ export function useSubscriptionsColumns(): ColumnDef<PlanRecord>[] {
           const total = Number(row.original.plan.total_amount || 0)
           return (
             <span className='text-muted-foreground'>
-              {total > 0 ? formatQuota(total) : t('Unlimited')}
+              {total > 0 ? formatQuotaWithCurrency(total) : t('Unlimited')}
             </span>
           )
         },
