@@ -1,12 +1,46 @@
 package controller
 
 import (
+	"math"
+	"net/http"
+
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 )
+
+func GetTokenBalance(c *gin.Context) {
+	token, ok := common.GetContextKeyType[*model.Token](c, constant.ContextKeyToken)
+	if !ok || token == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"success": false,
+			"message": common.TranslateMessage(c, i18n.MsgTokenInvalid),
+		})
+		return
+	}
+
+	quota := token.RemainQuota
+	if token.UnlimitedQuota {
+		quota = common.GetContextKeyInt(c, constant.ContextKeyUserQuota)
+	}
+	remaining := float64(max(0, quota))
+	unit := operation_setting.GetQuotaDisplayType()
+	if unit != operation_setting.QuotaDisplayTypeTokens {
+		remaining = remaining / common.QuotaPerUnit * operation_setting.GetUsdToCurrencyRate(operation_setting.USDExchangeRate)
+		if unit == operation_setting.QuotaDisplayTypeCustom {
+			unit = operation_setting.GetCurrencySymbol()
+		}
+	}
+	if math.IsNaN(remaining) || math.IsInf(remaining, 0) || remaining < 0 {
+		common.ApiErrorI18n(c, i18n.MsgOperationFailed)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"remaining": remaining, "unit": unit})
+}
 
 func GetSubscription(c *gin.Context) {
 	var remainQuota int

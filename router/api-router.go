@@ -255,9 +255,9 @@ func SetApiRouter(router *gin.Engine) {
 		usageRoute.Use(middleware.CORS(), middleware.CriticalRateLimit())
 		{
 			tokenUsageRoute := usageRoute.Group("/token")
-			tokenUsageRoute.Use(middleware.TokenAuthReadOnly())
 			{
-				tokenUsageRoute.GET("/", controller.GetTokenUsage)
+				tokenUsageRoute.GET("/", middleware.TokenAuthReadOnly(), controller.GetTokenUsage)
+				tokenUsageRoute.GET("/balance", middleware.DisableCache(), middleware.TokenBalanceAuth(), controller.GetTokenBalance)
 			}
 		}
 

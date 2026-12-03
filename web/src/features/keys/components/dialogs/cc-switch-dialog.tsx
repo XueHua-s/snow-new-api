@@ -17,13 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import { ComboboxInput } from '@/components/ui/combobox-input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { getUserModels } from '@/lib/api'
@@ -53,6 +54,25 @@ const APP_CONFIGS = {
 
 type AppType = keyof typeof APP_CONFIGS
 
+const BALANCE_USAGE_SCRIPT = `({
+  request: {
+    url: "{{baseUrl}}/api/usage/token/balance",
+    method: "GET",
+    headers: { "Authorization": "Bearer {{apiKey}}" }
+  },
+  extractor: function (response) {
+    var data = response && response.data;
+    if (response && response.success === true && data &&
+        Number.isFinite(data.remaining) && typeof data.unit === "string") {
+      return { isValid: true, remaining: data.remaining, unit: data.unit };
+    }
+    return {
+      isValid: false,
+      invalidMessage: response && typeof response.message === "string" ? response.message : undefined
+    };
+  }
+})`
+
 function getServerAddress(): string {
   try {
     const raw = localStorage.getItem('status')
@@ -73,7 +93,7 @@ function buildCCSwitchURL(
   apiKey: string
 ): string {
   const serverAddress = getServerAddress()
-  const endpoint = app === 'codex' ? serverAddress + '/v1' : serverAddress
+  const endpoint = app === 'codex' ? `${serverAddress}/v1` : serverAddress
   const params = new URLSearchParams()
   params.set('resource', 'provider')
   params.set('app', app)
@@ -85,6 +105,9 @@ function buildCCSwitchURL(
   }
   params.set('homepage', serverAddress)
   params.set('enabled', 'true')
+  params.set('usageEnabled', 'true')
+  params.set('usageBaseUrl', window.location.origin)
+  params.set('usageScript', btoa(BALANCE_USAGE_SCRIPT))
   return `ccswitch://v1/import?${params.toString()}`
 }
 
@@ -96,6 +119,7 @@ interface Props {
 
 export function CCSwitchDialog(props: Props) {
   const { t } = useTranslation()
+  const nameInputId = useId()
   const [app, setApp] = useState<AppType>('claude')
   const [name, setName] = useState<string>(APP_CONFIGS.claude.defaultName)
   const [models, setModels] = useState<Record<string, string>>({})
@@ -189,14 +213,12 @@ export function CCSwitchDialog(props: Props) {
         </div>
 
         <div className='space-y-2'>
-          <Label>{t('Name')}</Label>
-          <ComboboxInput
-            options={[]}
+          <Label htmlFor={nameInputId}>{t('Name')}</Label>
+          <Input
+            id={nameInputId}
             value={name}
-            onValueChange={setName}
+            onChange={(event) => setName(event.target.value)}
             placeholder={currentConfig.defaultName}
-            emptyText=''
-            allowCustomValue={true}
           />
         </div>
 

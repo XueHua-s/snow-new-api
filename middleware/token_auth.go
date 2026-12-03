@@ -54,10 +54,17 @@ func TokenOrUserAuth() func(c *gin.Context) {
 }
 
 // TokenAuthReadOnly 宽松版本的令牌认证中间件，用于只读查询接口。
-// 只验证令牌 key 是否存在，不检查令牌状态、过期时间和额度。
-// 即使令牌已过期、已耗尽或已禁用，也允许访问。
-// 仍然检查用户是否被封禁。
+// 允许查询已过期或已耗尽的令牌，拒绝已禁用的令牌和用户。
 func TokenAuthReadOnly() func(c *gin.Context) {
+	return tokenAuthReadOnly(false)
+}
+
+// TokenBalanceAuth enforces expiry and IP restrictions while allowing exhausted keys to read their balance.
+func TokenBalanceAuth() gin.HandlerFunc {
+	return tokenAuthReadOnly(true)
+}
+
+func tokenAuthReadOnly(balanceQuery bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		key := c.Request.Header.Get("Authorization")
 		if key == "" {
@@ -93,8 +100,6 @@ func TokenAuthReadOnly() func(c *gin.Context) {
 			return
 		}
 
-		// TokenAuthReadOnly must keep allowing other token states to query read-only
-		// data, such as token usage logs; only explicitly disabled tokens are denied.
 		if token.Status == common.TokenStatusDisabled {
 			c.JSON(http.StatusUnauthorized, gin.H{
 				"success": false,
@@ -102,6 +107,18 @@ func TokenAuthReadOnly() func(c *gin.Context) {
 			})
 			c.Abort()
 			return
+		}
+		if balanceQuery {
+			if token.Status == common.TokenStatusExpired || (token.ExpiredTime != -1 && token.ExpiredTime < common.GetTimestamp()) {
+				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"message": common.TranslateMessage(c, i18n.MsgTokenExpired),
+				})
+				return
+			}
+			if !checkTokenIP(c, token) {
+				return
+			}
 		}
 
 		userCache, err := model.GetUserCache(token.UserId)
@@ -126,6 +143,10 @@ func TokenAuthReadOnly() func(c *gin.Context) {
 		c.Set("id", token.UserId)
 		c.Set("token_id", token.Id)
 		c.Set("token_key", token.Key)
+		if balanceQuery {
+			common.SetContextKey(c, constant.ContextKeyToken, token)
+			common.SetContextKey(c, constant.ContextKeyUserQuota, userCache.Quota)
+		}
 		c.Next()
 	}
 }
@@ -193,20 +214,8 @@ func TokenAuth() func(c *gin.Context) {
 			return
 		}
 
-		allowIps := token.GetIpLimits()
-		if len(allowIps) > 0 {
-			clientIp := c.ClientIP()
-			logger.LogDebug(c, "Token has IP restrictions, checking client IP %s", clientIp)
-			ip := net.ParseIP(clientIp)
-			if ip == nil {
-				abortWithOpenAiMessage(c, http.StatusForbidden, "无法解析客户端 IP 地址")
-				return
-			}
-			if common.IsIpInCIDRList(ip, allowIps) == false {
-				abortWithOpenAiMessage(c, http.StatusForbidden, "您的 IP 不在令牌允许访问的列表中", types.ErrorCodeAccessDenied)
-				return
-			}
-			logger.LogDebug(c, "Client IP %s passed the token IP restrictions check", clientIp)
+		if !checkTokenIP(c, token) {
+			return
 		}
 
 		userCache, err := model.GetUserCache(token.UserId)
@@ -249,6 +258,26 @@ func TokenAuth() func(c *gin.Context) {
 		}
 		c.Next()
 	}
+}
+
+func checkTokenIP(c *gin.Context, token *model.Token) bool {
+	allowIPs := token.GetIpLimits()
+	if len(allowIPs) == 0 {
+		return true
+	}
+	clientIP := c.ClientIP()
+	logger.LogDebug(c, "Token has IP restrictions, checking client IP %s", clientIP)
+	ip := net.ParseIP(clientIP)
+	if ip == nil {
+		abortWithOpenAiMessage(c, http.StatusForbidden, "无法解析客户端 IP 地址")
+		return false
+	}
+	if !common.IsIpInCIDRList(ip, allowIPs) {
+		abortWithOpenAiMessage(c, http.StatusForbidden, "您的 IP 不在令牌允许访问的列表中", types.ErrorCodeAccessDenied)
+		return false
+	}
+	logger.LogDebug(c, "Client IP %s passed the token IP restrictions check", clientIP)
+	return true
 }
 
 func applyWebSocketSubprotocolAuthorization(header http.Header) bool {
