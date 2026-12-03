@@ -24,6 +24,7 @@ import {
 } from '@tanstack/react-table'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Toaster } from 'sonner'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
@@ -119,6 +120,7 @@ function renderApiKeyImport(serverAddress: string) {
     <QueryClientProvider client={queryClient}>
       <ApiKeysProvider>
         <ApiKeyImport />
+        <Toaster />
       </ApiKeysProvider>
     </QueryClientProvider>
   )
@@ -140,7 +142,7 @@ async function openImportDialog(
 }
 
 async function chooseModel(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByPlaceholderText('Select or enter model name'))
+  await user.click(screen.getByRole('combobox', { name: 'Primary Model' }))
   await user.click(
     await screen.findByRole('option', { name: 'test-codex-model' })
   )
@@ -183,6 +185,64 @@ test('shows an invalid server address and keeps the import dialog open', async (
   expect(screen.getByRole('alert')).toHaveTextContent(
     'Provide a valid URL starting with http:// or https://'
   )
+  expect(
+    screen.getByRole('dialog', { name: 'Import to CC Switch' })
+  ).toBeVisible()
+  expect(open).not.toHaveBeenCalled()
+})
+
+test('imports a custom Codex model with surrounding spaces removed', async () => {
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  const user = userEvent.setup()
+  const completeKeyRequest = renderApiKeyImport('https://relay.example.com')
+  await openImportDialog(user, completeKeyRequest)
+  await user.click(screen.getByRole('radio', { name: 'Codex' }))
+  await user.type(
+    screen.getByRole('combobox', { name: 'Primary Model' }),
+    '  team/custom model+tools  '
+  )
+  await user.click(screen.getByRole('button', { name: 'Open CC Switch' }))
+
+  expect(open).toHaveBeenCalledTimes(1)
+  const link = new URL(String(open.mock.calls[0][0]))
+  expect(link.searchParams.get('model')).toBe('team/custom model+tools')
+})
+
+test('omits a blank Claude override and imports trimmed custom overrides', async () => {
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  const user = userEvent.setup()
+  const completeKeyRequest = renderApiKeyImport('https://relay.example.com')
+  await openImportDialog(user, completeKeyRequest)
+  await chooseModel(user)
+  await user.type(
+    screen.getByRole('combobox', { name: 'Haiku Model' }),
+    '  team/fast  '
+  )
+  await user.type(screen.getByRole('combobox', { name: 'Sonnet Model' }), '  ')
+  await user.type(
+    screen.getByRole('combobox', { name: 'Opus Model' }),
+    '  team/large  '
+  )
+  await user.click(screen.getByRole('button', { name: 'Open CC Switch' }))
+
+  expect(open).toHaveBeenCalledTimes(1)
+  const { searchParams } = new URL(String(open.mock.calls[0][0]))
+  expect(searchParams.get('model')).toBe('test-codex-model')
+  expect(searchParams.get('haikuModel')).toBe('team/fast')
+  expect(searchParams.has('sonnetModel')).toBe(false)
+  expect(searchParams.get('opusModel')).toBe('team/large')
+})
+
+test('warns and keeps the dialog open when the primary model is only spaces', async () => {
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  const user = userEvent.setup()
+  const completeKeyRequest = renderApiKeyImport('https://relay.example.com')
+  await openImportDialog(user, completeKeyRequest)
+  await user.click(screen.getByRole('radio', { name: 'Gemini' }))
+  await user.type(screen.getByRole('combobox', { name: 'Primary Model' }), '  ')
+  await user.click(screen.getByRole('button', { name: 'Open CC Switch' }))
+
+  expect(await screen.findByText('Please select a primary model')).toBeVisible()
   expect(
     screen.getByRole('dialog', { name: 'Import to CC Switch' })
   ).toBeVisible()

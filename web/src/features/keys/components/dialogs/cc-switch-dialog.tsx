@@ -72,6 +72,7 @@ interface Props {
 export function CCSwitchDialog(props: Props) {
   const { t } = useTranslation()
   const nameInputId = useId()
+  const modelInputId = useId()
   const [app, setApp] = useState<CCSwitchApp>('claude')
   const [name, setName] = useState<string>(APP_CONFIGS.claude.defaultName)
   const [models, setModels] = useState<CCSwitchModels>({})
@@ -112,14 +113,20 @@ export function CCSwitchDialog(props: Props) {
   }
 
   const handleSubmit = () => {
-    if (!models.primary) {
+    const primary = models.primary?.trim()
+    if (!primary) {
       toast.warning(t('Please select a primary model'))
       return
     }
     const url = buildCCSwitchImportLink({
       app,
       name,
-      models,
+      models: {
+        primary,
+        haiku: models.haiku?.trim(),
+        sonnet: models.sonnet?.trim(),
+        opus: models.opus?.trim(),
+      },
       apiKey: props.tokenKey,
       serverAddress: getStatusServerAddress(status),
       dashboardOrigin: window.location.origin,
@@ -192,13 +199,17 @@ export function CCSwitchDialog(props: Props) {
 
         {currentConfig.modelFields.map((field) => (
           <div key={field.key} className='space-y-2'>
-            <Label>
+            <Label htmlFor={`${modelInputId}-${field.key}`}>
               {t(field.labelKey)}
               {field.required && (
-                <span className='text-destructive ml-0.5'>*</span>
+                <span aria-hidden='true' className='text-destructive ml-0.5'>
+                  *
+                </span>
               )}
             </Label>
             <ComboboxInput
+              id={`${modelInputId}-${field.key}`}
+              allowCustomValue
               options={modelOptions}
               value={models[field.key] || ''}
               onValueChange={(v) =>
