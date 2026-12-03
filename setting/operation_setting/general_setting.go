@@ -1,6 +1,11 @@
 package operation_setting
 
-import "github.com/QuantumNous/new-api/setting/config"
+import (
+	"math"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/setting/config"
+)
 
 // 额度展示类型
 const (
@@ -87,5 +92,36 @@ func GetUsdToCurrencyRate(usdToCny float64) float64 {
 		return 1
 	default:
 		return 1
+	}
+}
+
+// DisplayQuotaBalance converts available quota to the configured public balance unit.
+// The boolean reports whether the display configuration yields a valid amount.
+func DisplayQuotaBalance(quota int) (float64, string, bool) {
+	// Read the unit and conversion settings together while option updates are excluded.
+	common.OptionMapRWMutex.RLock()
+	defer common.OptionMapRWMutex.RUnlock()
+
+	amount := float64(max(0, quota))
+	unit := generalSetting.QuotaDisplayType
+	switch unit {
+	case QuotaDisplayTypeTokens:
+		return amount, unit, true
+	case QuotaDisplayTypeUSD, QuotaDisplayTypeCNY, QuotaDisplayTypeCustom:
+		rate := GetUsdToCurrencyRate(USDExchangeRate)
+		quotaPerUnit := common.QuotaPerUnit
+		if !(quotaPerUnit > 0) || math.IsInf(quotaPerUnit, 0) || !(rate > 0) || math.IsInf(rate, 0) {
+			return 0, "", false
+		}
+		amount = amount / quotaPerUnit * rate
+		if math.IsInf(amount, 0) {
+			return 0, "", false
+		}
+		if unit == QuotaDisplayTypeCustom {
+			unit = GetCurrencySymbol()
+		}
+		return amount, unit, true
+	default:
+		return 0, "", false
 	}
 }
