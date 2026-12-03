@@ -37,6 +37,24 @@ function getInitialStatus(): SystemStatus | undefined {
   return undefined
 }
 
+export function getStatusServerAddress(status: SystemStatus | null): string {
+  const fromStatus =
+    (status?.server_address as string | undefined) ??
+    (status?.serverAddress as string | undefined) ??
+    status?.data?.server_address ??
+    (status?.data as Record<string, unknown> | undefined)?.serverAddress
+
+  if (fromStatus && typeof fromStatus === 'string') {
+    return fromStatus
+  }
+
+  if (typeof window !== 'undefined') {
+    return window.location.origin
+  }
+
+  return ''
+}
+
 export function useStatus() {
   const { data, isLoading, error } = useQuery({
     queryKey: ['status'],

@@ -1,12 +1,37 @@
 package controller
 
 import (
+	"net/http"
+
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 )
+
+// GetTokenBalance reports the authorized key's remaining quota, or its owner's
+// wallet balance for an unlimited key. Missing authorization or an invalid
+// display configuration returns an API error.
+func GetTokenBalance(c *gin.Context) {
+	quota, ok := common.GetContextKeyType[int](c, constant.ContextKeyTokenBalanceQuota)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"success": false,
+			"message": common.TranslateMessage(c, i18n.MsgTokenInvalid),
+		})
+		return
+	}
+
+	remaining, unit, ok := operation_setting.DisplayQuotaBalance(quota)
+	if !ok {
+		common.ApiErrorI18n(c, i18n.MsgOperationFailed)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"remaining": remaining, "unit": unit})
+}
 
 func GetSubscription(c *gin.Context) {
 	var remainQuota int
