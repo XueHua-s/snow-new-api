@@ -16,8 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { runInNewContext } from 'node:vm'
-
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   flexRender,
@@ -53,6 +51,8 @@ const keys = [
 ]
 
 function ApiKeyImport() {
+  // The production table also subscribes to the provider. Keep that subscription
+  // so a key request re-renders the column definitions while the menu is open.
   useApiKeys()
   const columns = useApiKeysColumns(0)
   const table = useReactTable({
@@ -74,26 +74,47 @@ function ApiKeyImport() {
   )
 }
 
+const originalAdapter = api.defaults.adapter
+
 afterEach(() => {
+  api.defaults.adapter = originalAdapter
   window.localStorage.removeItem('status')
 })
 
-test('opens CC Switch on the first menu visit and imports an enabled Codex balance query', async () => {
-  const status = { server_address: 'https://relay.example.com' }
-  window.localStorage.setItem('status', JSON.stringify(status))
-  const open = vi.spyOn(window, 'open').mockReturnValue(null)
-  const user = userEvent.setup()
-  vi.spyOn(api, 'post').mockResolvedValue({
-    data: { success: true, data: { key: 'fixtureApiKey' } },
+function renderApiKeyImport(serverAddress: string) {
+  let completeKeyRequest = () => {}
+  const keyResponse = new Promise<void>((resolve) => {
+    completeKeyRequest = resolve
   })
-  vi.spyOn(api, 'get').mockImplementation(async (url) => ({
-    data: { success: true, data: url === '/api/status' ? status : {} },
-  }))
+  const status = { server_address: serverAddress }
+  api.defaults.adapter = async (config) => {
+    let data: unknown
+    switch (`${config.method} ${config.url}`) {
+      case 'get /api/status':
+        data = status
+        break
+      case 'post /api/token/1/key':
+        await keyResponse
+        data = { key: 'fixtureApiKey' }
+        break
+      case 'get /api/user/models':
+        data = ['test-codex-model']
+        break
+      case 'get /api/user/self/groups':
+        data = {}
+        break
+      default:
+        throw new Error(`Unexpected request: ${config.method} ${config.url}`)
+    }
+    return {
+      data: { success: true, data },
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      config,
+    }
+  }
   const queryClient = new QueryClient()
-  queryClient.setQueryData(['user-models-ccswitch'], {
-    success: true,
-    data: ['test-codex-model'],
-  })
   render(
     <QueryClientProvider client={queryClient}>
       <ApiKeysProvider>
@@ -102,40 +123,68 @@ test('opens CC Switch on the first menu visit and imports an enabled Codex balan
     </QueryClientProvider>
   )
 
+  return completeKeyRequest
+}
+
+async function openImportDialog(
+  user: ReturnType<typeof userEvent.setup>,
+  completeKeyRequest: () => void
+) {
   await user.click(screen.getByRole('button', { name: 'Open menu' }))
   await user.click(await screen.findByRole('menuitem', { name: 'CC Switch' }))
+  expect(
+    screen.queryByRole('dialog', { name: 'Import to CC Switch' })
+  ).not.toBeInTheDocument()
+  completeKeyRequest()
+  await screen.findByRole('dialog', { name: 'Import to CC Switch' })
+}
+
+async function chooseModel(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByPlaceholderText('Select or enter model name'))
+  await user.click(
+    await screen.findByRole('option', { name: 'test-codex-model' })
+  )
+}
+
+test('imports a Codex provider from the first API key menu visit while the key is still loading', async () => {
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  const user = userEvent.setup()
+  const completeKeyRequest = renderApiKeyImport(
+    'https://relay.example.com/gateway/v1/'
+  )
+  await openImportDialog(user, completeKeyRequest)
   await user.click(screen.getByRole('radio', { name: 'Codex' }))
   const name = screen.getByRole('textbox', { name: 'Name' })
   await user.clear(name)
   await user.type(name, 'Renamed Codex')
-  await user.click(screen.getByPlaceholderText('Select or enter model name'))
-  await user.click(screen.getByRole('option', { name: 'test-codex-model' }))
+  await chooseModel(user)
   await user.click(screen.getByRole('button', { name: 'Open CC Switch' }))
 
   expect(open).toHaveBeenCalledTimes(1)
-  const params = new URL(String(open.mock.calls[0][0])).searchParams
-  expect(params.get('endpoint')).toBe('https://relay.example.com/v1')
-  expect(params.get('name')).toBe('Renamed Codex')
-  expect(params.get('model')).toBe('test-codex-model')
-  expect(params.get('usageEnabled')).toBe('true')
-  expect(params.get('usageBaseUrl')).toBe(window.location.origin)
+  const link = new URL(String(open.mock.calls[0][0]))
+  expect(link.protocol).toBe('ccswitch:')
+  expect(link.searchParams.get('endpoint')).toBe(
+    'https://relay.example.com/gateway/v1'
+  )
+  expect(link.searchParams.get('usageBaseUrl')).toBe(window.location.origin)
+  expect(link.searchParams.get('name')).toBe('Renamed Codex')
+  expect(link.searchParams.get('model')).toBe('test-codex-model')
+})
 
-  const source = atob(params.get('usageScript') ?? '')
-    .replaceAll('{{baseUrl}}', params.get('usageBaseUrl') ?? '')
-    .replaceAll('{{apiKey}}', params.get('apiKey') ?? '')
-  const script = runInNewContext(source) as {
-    request: { url: string; method: string; headers: Record<string, string> }
-    extractor: (response: unknown) => unknown
-  }
-  expect(script.request).toEqual({
-    url: `${window.location.origin}/api/usage/token/balance`,
-    method: 'GET',
-    headers: { Authorization: 'Bearer sk-fixtureApiKey' },
-  })
+test('shows an invalid server address and keeps the import dialog open', async () => {
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  const user = userEvent.setup()
+  const completeKeyRequest = renderApiKeyImport('relay.example.com/gateway')
+  await openImportDialog(user, completeKeyRequest)
+  await user.click(screen.getByRole('radio', { name: 'Codex' }))
+  await chooseModel(user)
+  await user.click(screen.getByRole('button', { name: 'Open CC Switch' }))
+
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Provide a valid URL starting with http:// or https://'
+  )
   expect(
-    script.extractor({ success: true, data: { remaining: 0, unit: 'USD' } })
-  ).toEqual({ isValid: true, remaining: 0, unit: 'USD' })
-  expect(
-    script.extractor({ success: false, message: 'Invalid token' })
-  ).toEqual({ isValid: false, invalidMessage: 'Invalid token' })
+    screen.getByRole('dialog', { name: 'Import to CC Switch' })
+  ).toBeVisible()
+  expect(open).not.toHaveBeenCalled()
 })

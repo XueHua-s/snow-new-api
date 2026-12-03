@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"math"
 	"net/http"
 
 	"github.com/QuantumNous/new-api/common"
@@ -13,9 +12,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// GetTokenBalance reports the authorized key's remaining quota, or its owner's
+// wallet balance for an unlimited key. Missing authorization or an invalid
+// display configuration returns an API error.
 func GetTokenBalance(c *gin.Context) {
-	token, ok := common.GetContextKeyType[*model.Token](c, constant.ContextKeyToken)
-	if !ok || token == nil {
+	quota, ok := common.GetContextKeyType[int](c, constant.ContextKeyTokenBalanceQuota)
+	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"success": false,
 			"message": common.TranslateMessage(c, i18n.MsgTokenInvalid),
@@ -23,19 +25,8 @@ func GetTokenBalance(c *gin.Context) {
 		return
 	}
 
-	quota := token.RemainQuota
-	if token.UnlimitedQuota {
-		quota = common.GetContextKeyInt(c, constant.ContextKeyUserQuota)
-	}
-	remaining := float64(max(0, quota))
-	unit := operation_setting.GetQuotaDisplayType()
-	if unit != operation_setting.QuotaDisplayTypeTokens {
-		remaining = remaining / common.QuotaPerUnit * operation_setting.GetUsdToCurrencyRate(operation_setting.USDExchangeRate)
-		if unit == operation_setting.QuotaDisplayTypeCustom {
-			unit = operation_setting.GetCurrencySymbol()
-		}
-	}
-	if math.IsNaN(remaining) || math.IsInf(remaining, 0) || remaining < 0 {
+	remaining, unit, ok := operation_setting.DisplayQuotaBalance(quota)
+	if !ok {
 		common.ApiErrorI18n(c, i18n.MsgOperationFailed)
 		return
 	}
