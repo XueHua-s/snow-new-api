@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Plus, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -26,7 +26,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import type { ImageResolutionPricing, ImageResolutionTier } from './image-resolution-pricing'
-import { formatImageResolutionPricing, getImageResolutionPrice, validateImageResolutionPricing, MAX_IMAGE_COUNT, MAX_IMAGE_PRICE } from './image-resolution-pricing'
+import {
+  formatImageResolutionPricing,
+  getImageResolutionPrice,
+  getImageResolutionReservation,
+  validateImageResolutionPricing,
+  MAX_IMAGE_COUNT,
+  MAX_IMAGE_PRICE,
+} from './image-resolution-pricing'
 import { formatPricingNumber } from './pricing-format'
 
 type Props = {
@@ -47,15 +54,23 @@ export function ImageResolutionPricingEditor(props: Props) {
   const [sampleHeight, setSampleHeight] = useState('1024')
   const [sampleCount, setSampleCount] = useState('1')
   const [touched, setTouched] = useState(false)
+  const modelRef = useRef(props.modelName)
 
   useEffect(() => {
-    if (touched) return
+    const modelChanged = modelRef.current !== props.modelName
+    if (touched && !modelChanged) return
+    modelRef.current = props.modelName
     let parsed: ImageResolutionPricing | null = null
-    try { parsed = props.value ? JSON.parse(props.value) as ImageResolutionPricing : null } catch { parsed = null }
+    try {
+      parsed = props.value ? (JSON.parse(props.value) as ImageResolutionPricing) : null
+    } catch {
+      parsed = null
+    }
     setEnabled(Boolean(parsed))
     setFallbackPrice(parsed ? String(parsed.fallback_price) : '')
     setTiers(parsed?.tiers.map(toDraft) ?? [])
-  }, [props.value, touched])
+    setTouched(false)
+  }, [props.modelName, props.value, touched])
 
   const numberOrNaN = (text: string) => text.trim() === '' ? Number.NaN : Number(text)
   const candidate: ImageResolutionPricing = {
@@ -68,7 +83,9 @@ export function ImageResolutionPricingEditor(props: Props) {
   const height = Number(sampleHeight)
   const previewValid = Number.isInteger(count) && count >= 1 && count <= MAX_IMAGE_COUNT && Number.isInteger(width) && width >= 1 && width <= 65535 && Number.isInteger(height) && height >= 1 && height <= 65535 && validation.valid
   const unitPrice = validation.valid ? getImageResolutionPrice(candidate, width, height) : 0
-  const total = unitPrice * count
+  const reservation = validation.valid
+    ? getImageResolutionReservation(candidate, count)
+    : 0
   const canSave = validation.valid && (!enabled || fallbackPrice.trim() !== '')
 
   const updateTiers = (next: DraftTier[]) => { setTouched(true); setTiers(next) }
@@ -121,7 +138,7 @@ export function ImageResolutionPricingEditor(props: Props) {
           <div className='text-muted-foreground space-y-1 text-xs sm:col-span-3'>
             {previewValid ? <>
               <p>{t('For {{size}}: {{price}} / image', { size: `${width} × ${height}`, price: `$${formatPricingNumber(unitPrice)}` })}</p>
-              <p className='text-foreground text-sm font-medium'>{t('Reserved amount: {{total}} for {{count}} images', { total: `$${formatPricingNumber(total)}`, count })}</p>
+              <p className='text-foreground text-sm font-medium'>{t('Reserved amount: {{total}} for {{count}} images', { total: `$${formatPricingNumber(reservation)}`, count })}</p>
             </> : <p className='text-destructive'>{t('Enter a valid size and a count between 1 and {{max}}.', { max: MAX_IMAGE_COUNT })}</p>}
             <p>{t('Reservation uses the highest listed or fallback price multiplied by the requested count. Final billing uses the sizes returned by the model.')}</p>
           </div>

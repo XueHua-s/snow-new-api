@@ -119,9 +119,7 @@ export const ModelPricingSheet = forwardRef<
         <ModelPricingEditorPanel
           ref={ref}
           editData={editData}
-          imageResolutionPrices={
-            editData?.imageResolutionPricing ?? imageResolutionPrices
-          }
+          imageResolutionPrices={editData?.imageResolutionPricing ?? ''}
           onImageResolutionChange={onImageResolutionChange}
           onSave={onSave}
           isSaving={isSaving}
