@@ -13,6 +13,15 @@ import (
 )
 
 func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preConsumedQuota int) (*BillingSession, *types.NewAPIError) {
+	return newBillingSession(c, relayInfo, preConsumedQuota, false)
+}
+
+// NewBillingSessionWithPolicy creates a billing session with explicit reservation policy.
+func NewBillingSessionWithPolicy(c *gin.Context, relayInfo *relaycommon.RelayInfo, preConsumedQuota int, strictReservation bool) (*BillingSession, *types.NewAPIError) {
+	return newBillingSession(c, relayInfo, preConsumedQuota, strictReservation)
+}
+
+func newBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preConsumedQuota int, strictReservation bool) (*BillingSession, *types.NewAPIError) {
 	if relayInfo == nil {
 		return nil, types.NewError(fmt.Errorf("relayInfo is nil"), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
 	}
@@ -42,7 +51,7 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 		session := &BillingSession{
 			relayInfo:         relayInfo,
 			funding:           &WalletFunding{userId: relayInfo.UserId},
-			strictReservation: relayInfo.ImageResolutionPrice != nil,
+			strictReservation: strictReservation,
 		}
 		if apiErr := session.preConsume(c, preConsumedQuota); apiErr != nil {
 			return nil, apiErr

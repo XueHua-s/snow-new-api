@@ -18,6 +18,15 @@ const (
 // PreConsumeBilling 根据用户计费偏好创建 BillingSession 并执行预扣费。
 // 会话存储在 relayInfo.Billing 上，供后续 Settle / Refund 使用。
 func PreConsumeBilling(c *gin.Context, preConsumedQuota int, relayInfo *relaycommon.RelayInfo) *types.NewAPIError {
+	return preConsumeBilling(c, preConsumedQuota, relayInfo, false)
+}
+
+// PreConsumeBillingWithPolicy creates a billing session with an explicit reservation policy.
+func PreConsumeBillingWithPolicy(c *gin.Context, preConsumedQuota int, relayInfo *relaycommon.RelayInfo, strictReservation bool) *types.NewAPIError {
+	return preConsumeBilling(c, preConsumedQuota, relayInfo, strictReservation)
+}
+
+func preConsumeBilling(c *gin.Context, preConsumedQuota int, relayInfo *relaycommon.RelayInfo, strictReservation bool) *types.NewAPIError {
 	if relayInfo != nil && relayInfo.QuotaClamp != nil {
 		return types.NewErrorWithStatusCode(
 			relayInfo.QuotaClamp,
@@ -34,7 +43,7 @@ func PreConsumeBilling(c *gin.Context, preConsumedQuota int, relayInfo *relaycom
 			types.ErrOptionWithSkipRetry(),
 		)
 	}
-	session, apiErr := NewBillingSession(c, relayInfo, preConsumedQuota)
+	session, apiErr := newBillingSession(c, relayInfo, preConsumedQuota, strictReservation)
 	if apiErr != nil {
 		return apiErr
 	}

@@ -55,7 +55,7 @@ func SettleImageResolutionBilling(c *gin.Context, info *relaycommon.RelayInfo, r
 		return types.NewErrorWithStatusCode(fmt.Errorf("invalid image resolution quota"), types.ErrorCodeModelPriceError, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
 	}
 	if quota > 0 && info.Billing == nil {
-		if apiErr := PreConsumeBilling(c, quota, info); apiErr != nil {
+		if apiErr := PreConsumeBillingWithPolicy(c, quota, info, true); apiErr != nil {
 			return apiErr
 		}
 	}
@@ -67,21 +67,14 @@ func SettleImageResolutionBilling(c *gin.Context, info *relaycommon.RelayInfo, r
 		model.UpdateChannelUsedQuota(info.ChannelId, quota)
 	}
 	group := info.PriceData.GroupRatioInfo
-	userGroupRatio := -1.0
-	if group.HasSpecialRatio {
-		userGroupRatio = group.GroupSpecialRatio
+	other := map[string]interface{}{
+		"billing_mode":     "image_resolution",
+		"group_ratio":      group.GroupRatio,
+		"image_resolution": result,
 	}
-	other := GenerateTextOtherInfo(c, info, 0, group.GroupRatio, 0, 0, 0, -1, userGroupRatio)
-	delete(other, "model_ratio")
-	delete(other, "completion_ratio")
-	delete(other, "cache_tokens")
-	delete(other, "cache_ratio")
-	delete(other, "model_price")
-	// Image-resolution logs intentionally omit raw parameter overrides. They can
-	// contain secrets such as signed URLs and are unrelated to billing details.
-	delete(other, "po")
-	other["billing_mode"] = "image_resolution"
-	other["image_resolution"] = result
+	if group.HasSpecialRatio {
+		other["user_group_ratio"] = group.GroupSpecialRatio
+	}
 	attachQuotaSaturation(c, info, other)
 	model.RecordConsumeLog(c, info.UserId, model.RecordConsumeLogParams{
 		ChannelId: info.ChannelId, ModelName: info.OriginModelName, Quota: quota,
