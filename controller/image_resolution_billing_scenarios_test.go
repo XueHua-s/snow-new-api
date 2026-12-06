@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -56,6 +57,52 @@ func testImageResolutionActualSettlement(t *testing.T) {
 			{UnitPrice: .25, FallbackReason: "url_only"},
 		},
 	}, requireImageSettlement(t, entry))
+}
+
+func testImageResolutionConcurrentReservation(t *testing.T) {
+	f := setupImageBillingHTTP(t)
+	requireImagePriceSave(t, f.savePrices(imagePrices), imagePrices)
+	require.NoError(t, model.DB.Model(f.user).Update("quota", 100).Error)
+	require.NoError(t, model.DB.Model(f.token).Update("remain_quota", 100).Error)
+	var calls atomic.Int32
+	channel := f.addUpstream(t, 0, nil, func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"data":[{"url":"https://images.invalid/concurrent"}]}`)
+	})
+	responses := make(chan *httptest.ResponseRecorder, 2)
+	var group sync.WaitGroup
+	for range 2 {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			responses <- f.generate(1)
+		}()
+	}
+	group.Wait()
+	close(responses)
+	var success, forbidden int
+	for response := range responses {
+		switch response.Code {
+		case http.StatusOK:
+			success++
+		case http.StatusForbidden:
+			forbidden++
+		default:
+			t.Fatalf("unexpected concurrent response: %d %s", response.Code, response.Body.String())
+		}
+	}
+	assert.Equal(t, 1, success)
+	assert.Equal(t, 1, forbidden)
+	assert.EqualValues(t, 1, calls.Load())
+	user, token, err := f.balances()
+	require.NoError(t, err)
+	assert.Equal(t, 50, user.Quota)
+	assert.Equal(t, 50, user.UsedQuota)
+	assert.Equal(t, 50, token.RemainQuota)
+	assert.Equal(t, 50, token.UsedQuota)
+	require.NoError(t, model.DB.First(channel, channel.Id).Error)
+	assert.EqualValues(t, 50, channel.UsedQuota)
 }
 
 func testImageResolutionInsufficientQuota(t *testing.T) {
