@@ -167,11 +167,8 @@ export const ModelPricingEditorPanel = forwardRef<
               <FieldGroup>
                 <ImageResolutionPricingEditor
                   modelName={watchedValues.name}
-                  value={imagePricingDraft}
-                  onChange={(value) => {
-                    setImagePricingDraft(value);
-                    onImageResolutionChange?.(watchedValues.name, value);
-                  }}
+                  draft={imagePricingDraft}
+                  onChange={setImagePricingDraft}
                 />
                 {warnings.length > 0 && (
                   <Alert variant="destructive">
