@@ -230,7 +230,6 @@ const ModelRatioVisualEditorComponent = forwardRef<
             <ModelPricingEditorPanel
               ref={editorPanelRef}
               editData={editData}
-              imageResolutionPrices={editData?.imageResolutionPricing ?? ""}
               onSave={onSave}
               isSaving={isSaving}
               className="h-full min-h-0"
@@ -271,7 +270,6 @@ const ModelRatioVisualEditorComponent = forwardRef<
           open={sheetOpen}
           onOpenChange={setSheetOpen}
           editData={editData}
-          imageResolutionPrices={imageResolutionPrices}
           onSave={onSave}
           isSaving={isSaving}
         />

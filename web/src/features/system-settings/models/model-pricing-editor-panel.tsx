@@ -22,12 +22,7 @@ import { useTranslation } from "react-i18next";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
+import { FieldGroup } from "@/components/ui/field";
 import {
   Form,
   FormControl,
@@ -38,24 +33,12 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
-import {
-  hasValue,
-  laneConfigs,
-  numericDraftRegex,
-  type ModelRatioData,
-} from "./model-pricing-core";
-import { PriceInput, PriceLane } from "./model-pricing-inputs";
-import { TieredPricingEditor } from "./tiered-pricing-editor";
+import type { ModelRatioData } from "./model-pricing-core";
 import { useAdminCurrencySymbol } from "./pricing-format";
 import { ImageResolutionPricingEditor } from "./image-resolution-pricing-editor";
+import { PricingModeTabs } from "./model-pricing-mode-tabs";
 import { useModelPricingPanel } from "./use-model-pricing-panel";
 import { PricingPreview } from "./model-pricing-preview";
 
@@ -166,7 +149,6 @@ export const ModelPricingEditorPanel = forwardRef<
             <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(220px,260px)]">
               <FieldGroup>
                 <ImageResolutionPricingEditor
-                  modelName={watchedValues.name}
                   draft={imagePricingDraft}
                   onChange={setImagePricingDraft}
                 />
@@ -223,7 +205,6 @@ export const ModelPricingEditorPanel = forwardRef<
                   modelName={watchedValues.name}
                   form={form}
                   currencySymbol={currencySymbol}
-                  isEditMode={isEditMode}
                 />
               </FieldGroup>
 
