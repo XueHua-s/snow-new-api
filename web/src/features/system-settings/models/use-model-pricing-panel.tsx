@@ -28,17 +28,16 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import {
-  EMPTY_LANE_ENABLED,
-  EMPTY_LANE_PRICES,
+  createImagePricingDraft,
+  formatImageResolutionPricing,
+  resolveImagePricingDraft,
+} from './image-resolution-pricing'
+import {
   buildPreviewRows,
-  createInitialLaneState,
   createModelPricingSchema,
   hasValue,
   laneConfigs,
-  numericDraftRegex,
-  ratioFieldByLane,
   toNumberOrNull,
-  type LaneKey,
   type ModelPricingFormValues,
   type ModelRatioData,
   type PricingMode,
@@ -47,38 +46,22 @@ import type {
   ModelPricingEditorPanelProps,
   ModelPricingEditorPanelHandle,
 } from './model-pricing-sheet'
-import { formatPricingNumber, useAdminCurrencySymbol } from './pricing-format'
+import { useAdminCurrencySymbol } from './pricing-format'
+import { useTokenPricingLanes } from './use-token-pricing-lanes'
 
 export function useModelPricingPanel(
-  {
-    editData,
-    onSave,
-    imageResolutionPrices,
-    onImageResolutionChange,
-  }: ModelPricingEditorPanelProps,
+  { editData, onSave }: ModelPricingEditorPanelProps,
   ref: React.ForwardedRef<ModelPricingEditorPanelHandle>
 ) {
   const { t } = useTranslation()
   const currencySymbol = useAdminCurrencySymbol()
   const [pricingMode, setPricingMode] = useState<PricingMode>('per-token')
-  const [promptPrice, setPromptPrice] = useState('')
-  const [lanePrices, setLanePrices] = useState<Record<LaneKey, string>>({
-    ...EMPTY_LANE_PRICES,
-  })
-  const [laneEnabled, setLaneEnabled] = useState<Record<LaneKey, boolean>>({
-    ...EMPTY_LANE_ENABLED,
-  })
   const [billingExpr, setBillingExpr] = useState('')
   const [requestRuleExpr, setRequestRuleExpr] = useState('')
   const [editorReloadToken, setEditorReloadToken] = useState(0)
-  const [imagePricingDraft, setImagePricingDraft] = useState(
-    imageResolutionPrices ?? ''
+  const [imagePricingDraft, setImagePricingDraft] = useState(() =>
+    createImagePricingDraft(editData?.imageResolutionPricing)
   )
-  useEffect(
-    () => setImagePricingDraft(imageResolutionPrices ?? ''),
-    [imageResolutionPrices, editData?.name]
-  )
-  void onImageResolutionChange
 
   const isEditMode = !!editData
 
@@ -97,161 +80,39 @@ export function useModelPricingPanel(
     },
   })
 
+  const {
+    promptPrice,
+    lanePrices,
+    laneEnabled,
+    handlePromptPriceChange,
+    handleLanePriceChange,
+    handleLaneToggle,
+  } = useTokenPricingLanes(form, editData)
+
   useEffect(() => {
-    const nextLaneState = createInitialLaneState(editData)
-
-    if (editData) {
-      form.reset({
-        name: editData.name,
-        price: editData.price || '',
-        ratio: editData.ratio || '',
-        cacheRatio: editData.cacheRatio || '',
-        createCacheRatio: editData.createCacheRatio || '',
-        completionRatio: editData.completionRatio || '',
-        imageRatio: editData.imageRatio || '',
-        audioRatio: editData.audioRatio || '',
-        audioCompletionRatio: editData.audioCompletionRatio || '',
-      })
-      let mode: PricingMode = 'per-token'
-      if (editData.billingMode === 'tiered_expr') mode = 'tiered_expr'
-      else if (editData.price) mode = 'per-request'
-      setPricingMode(mode)
-      setBillingExpr(editData.billingExpr || '')
-      setRequestRuleExpr(editData.requestRuleExpr || '')
-    } else {
-      form.reset({
-        name: '',
-        price: '',
-        ratio: '',
-        cacheRatio: '',
-        createCacheRatio: '',
-        completionRatio: '',
-        imageRatio: '',
-        audioRatio: '',
-        audioCompletionRatio: '',
-      })
-      setPricingMode('per-token')
-      setBillingExpr('')
-      setRequestRuleExpr('')
-    }
-
-    setPromptPrice(nextLaneState.promptPrice)
-    setLanePrices(nextLaneState.prices)
-    setLaneEnabled(nextLaneState.enabled)
-    setEditorReloadToken((token) => token + 1)
-  }, [editData, form])
-
-  const setFormValue = (field: keyof ModelPricingFormValues, value: string) => {
-    form.setValue(field, value, {
-      shouldDirty: true,
-      shouldValidate: true,
-    })
-  }
-
-  const deriveLaneRatio = (
-    lane: LaneKey,
-    price: string,
-    nextPromptPrice = promptPrice,
-    nextLanePrices = lanePrices
-  ) => {
-    const priceNumber = toNumberOrNull(price)
-    if (priceNumber === null) return ''
-
-    if (lane === 'audioOutput') {
-      const audioInputPrice = toNumberOrNull(nextLanePrices.audioInput)
-      if (audioInputPrice === null || audioInputPrice === 0) return ''
-      return formatPricingNumber(priceNumber / audioInputPrice)
-    }
-
-    const inputPrice = toNumberOrNull(nextPromptPrice)
-    if (inputPrice === null || inputPrice === 0) return ''
-    return formatPricingNumber(priceNumber / inputPrice)
-  }
-
-  const syncLaneRatios = (
-    nextPromptPrice = promptPrice,
-    nextLanePrices = lanePrices,
-    nextLaneEnabled = laneEnabled
-  ) => {
-    const inputPrice = toNumberOrNull(nextPromptPrice)
-    setFormValue(
-      'ratio',
-      inputPrice !== null ? formatPricingNumber(inputPrice / 2) : ''
+    setImagePricingDraft(
+      createImagePricingDraft(editData?.imageResolutionPricing)
     )
 
-    laneConfigs.forEach(({ key }) => {
-      const ratioField = ratioFieldByLane[key]
-      if (!nextLaneEnabled[key]) {
-        setFormValue(ratioField, '')
-        return
-      }
-      setFormValue(
-        ratioField,
-        deriveLaneRatio(
-          key,
-          nextLanePrices[key],
-          nextPromptPrice,
-          nextLanePrices
-        )
-      )
+    form.reset({
+      name: editData?.name ?? '',
+      price: editData?.price ?? '',
+      ratio: editData?.ratio ?? '',
+      cacheRatio: editData?.cacheRatio ?? '',
+      createCacheRatio: editData?.createCacheRatio ?? '',
+      completionRatio: editData?.completionRatio ?? '',
+      imageRatio: editData?.imageRatio ?? '',
+      audioRatio: editData?.audioRatio ?? '',
+      audioCompletionRatio: editData?.audioCompletionRatio ?? '',
     })
-  }
-
-  const handlePromptPriceChange = (value: string) => {
-    if (!numericDraftRegex.test(value)) return
-    setPromptPrice(value)
-    syncLaneRatios(value, lanePrices, laneEnabled)
-  }
-
-  const handleLanePriceChange = (lane: LaneKey, value: string) => {
-    if (!numericDraftRegex.test(value)) return
-    const nextLanePrices = { ...lanePrices, [lane]: value }
-    setLanePrices(nextLanePrices)
-
-    if (laneEnabled[lane]) {
-      setFormValue(
-        ratioFieldByLane[lane],
-        deriveLaneRatio(lane, value, promptPrice, nextLanePrices)
-      )
-    }
-
-    if (lane === 'audioInput' && laneEnabled.audioOutput) {
-      setFormValue(
-        'audioCompletionRatio',
-        deriveLaneRatio(
-          'audioOutput',
-          nextLanePrices.audioOutput,
-          promptPrice,
-          nextLanePrices
-        )
-      )
-    }
-  }
-
-  const handleLaneToggle = (lane: LaneKey, checked: boolean) => {
-    const nextEnabled = { ...laneEnabled, [lane]: checked }
-    let nextPrices = lanePrices
-
-    if (!checked) {
-      nextPrices = { ...nextPrices, [lane]: '' }
-      setFormValue(ratioFieldByLane[lane], '')
-      if (lane === 'audioInput') {
-        nextEnabled.audioOutput = false
-        nextPrices.audioOutput = ''
-        setFormValue('audioCompletionRatio', '')
-      }
-    }
-
-    setLaneEnabled(nextEnabled)
-    setLanePrices(nextPrices)
-
-    if (checked) {
-      setFormValue(
-        ratioFieldByLane[lane],
-        deriveLaneRatio(lane, nextPrices[lane], promptPrice, nextPrices)
-      )
-    }
-  }
+    let mode: PricingMode = 'per-token'
+    if (editData?.billingMode === 'tiered_expr') mode = 'tiered_expr'
+    else if (editData?.price) mode = 'per-request'
+    setPricingMode(mode)
+    setBillingExpr(editData?.billingExpr ?? '')
+    setRequestRuleExpr(editData?.requestRuleExpr ?? '')
+    setEditorReloadToken((token) => token + 1)
+  }, [editData, form])
 
   const handleModeChange = (value: string) => {
     const nextMode = value as PricingMode
@@ -288,6 +149,15 @@ export function useModelPricingPanel(
     ]
   )
 
+  const missingPromptPrice =
+    pricingMode === 'per-token' &&
+    toNumberOrNull(promptPrice) === null &&
+    laneConfigs.some(({ key }) => laneEnabled[key] && hasValue(lanePrices[key]))
+  const missingAudioInputPrice =
+    pricingMode === 'per-token' &&
+    laneEnabled.audioOutput &&
+    !hasValue(lanePrices.audioInput)
+
   const warnings = useMemo(() => {
     const nextWarnings: string[] = []
     const hasConflict =
@@ -310,48 +180,28 @@ export function useModelPricingPanel(
       )
     }
 
-    if (
-      pricingMode === 'per-token' &&
-      toNumberOrNull(promptPrice) === null &&
-      laneConfigs.some(
-        ({ key }) => laneEnabled[key] && hasValue(lanePrices[key])
-      )
-    ) {
+    if (missingPromptPrice) {
       nextWarnings.push(
         t('Input price is required before saving dependent prices.')
       )
     }
 
-    if (
-      pricingMode === 'per-token' &&
-      laneEnabled.audioOutput &&
-      !hasValue(lanePrices.audioInput)
-    ) {
+    if (missingAudioInputPrice) {
       nextWarnings.push(t('Audio output price requires an audio input price.'))
     }
 
     return nextWarnings
-  }, [editData, laneEnabled, lanePrices, pricingMode, promptPrice, t])
+  }, [editData, missingAudioInputPrice, missingPromptPrice, t])
 
   const validatePricingValues = useCallback(() => {
-    if (
-      pricingMode === 'per-token' &&
-      toNumberOrNull(promptPrice) === null &&
-      laneConfigs.some(
-        ({ key }) => laneEnabled[key] && hasValue(lanePrices[key])
-      )
-    ) {
+    if (missingPromptPrice) {
       form.setError('ratio', {
         message: t('Input price is required before saving dependent prices.'),
       })
       return false
     }
 
-    if (
-      pricingMode === 'per-token' &&
-      laneEnabled.audioOutput &&
-      !hasValue(lanePrices.audioInput)
-    ) {
+    if (missingAudioInputPrice) {
       form.setError('audioRatio', {
         message: t('Audio output price requires an audio input price.'),
       })
@@ -359,13 +209,13 @@ export function useModelPricingPanel(
     }
 
     return true
-  }, [form, laneEnabled, lanePrices, pricingMode, promptPrice, t])
+  }, [form, missingAudioInputPrice, missingPromptPrice, t])
 
   const buildSubmitData = useCallback(
-    (values: ModelPricingFormValues) => {
+    (values: ModelPricingFormValues, imageResolutionPricing?: string) => {
       const data: ModelRatioData = {
         name: values.name.trim(),
-        imageResolutionPricing: imagePricingDraft.trim() || undefined,
+        imageResolutionPricing,
         billingMode: pricingMode,
         price: values.price || '',
         ratio: values.ratio || '',
@@ -384,7 +234,7 @@ export function useModelPricingPanel(
 
       return data
     },
-    [billingExpr, pricingMode, requestRuleExpr, imagePricingDraft]
+    [billingExpr, pricingMode, requestRuleExpr]
   )
 
   useImperativeHandle(
@@ -393,10 +243,17 @@ export function useModelPricingPanel(
       commitDraft: async () => {
         const isValid = await form.trigger()
         if (!isValid || !validatePricingValues()) return null
-        return buildSubmitData(form.getValues())
+        const imagePricing = resolveImagePricingDraft(imagePricingDraft)
+        if (!imagePricing.valid) return null
+        return buildSubmitData(
+          form.getValues(),
+          imagePricing.pricing
+            ? formatImageResolutionPricing(imagePricing.pricing)
+            : undefined
+        )
       },
     }),
-    [form, validatePricingValues, buildSubmitData]
+    [form, validatePricingValues, buildSubmitData, imagePricingDraft]
   )
 
   const showActions = Boolean(onSave)
