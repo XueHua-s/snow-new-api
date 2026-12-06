@@ -23,16 +23,13 @@ import type { UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { JsonCodeEditor } from '@/components/json-code-editor'
 import { Button } from '@/components/ui/button'
 import {
   Form,
   FormControl,
   FormDescription,
   FormField,
-  FormItem,
   FormLabel,
-  FormMessage,
 } from '@/components/ui/form'
 import { Switch } from '@/components/ui/switch'
 import { getEnabledModels } from '@/features/channels/api'
@@ -42,25 +39,12 @@ import {
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
+import { ModelRatioJsonFields } from './model-ratio-fields'
 import {
   ModelRatioVisualEditor,
   type ModelRatioVisualEditorHandle,
 } from './model-ratio-visual-editor'
-
-type ModelFormValues = {
-  ModelPrice: string
-  ModelRatio: string
-  CacheRatio: string
-  CreateCacheRatio: string
-  CompletionRatio: string
-  ImageRatio: string
-  AudioRatio: string
-  AudioCompletionRatio: string
-  ExposeRatioEnabled: boolean
-  BillingMode: string
-  BillingExpr: string
-  ImageResolutionPrices: string
-}
+import type { ModelFormValues } from './ratio-settings-schema'
 
 type ModelRatioFormProps = {
   form: UseFormReturn<ModelFormValues>
@@ -70,99 +54,6 @@ type ModelRatioFormProps = {
   isSaving: boolean
   isResetting: boolean
   variant?: 'default' | 'unset'
-}
-
-type ModelJsonFieldName =
-  | 'ModelPrice'
-  | 'ModelRatio'
-  | 'CacheRatio'
-  | 'CreateCacheRatio'
-  | 'CompletionRatio'
-  | 'ImageRatio'
-  | 'AudioRatio'
-  | 'AudioCompletionRatio'
-
-const modelJsonFields: Array<{
-  name: ModelJsonFieldName
-  labelKey: string
-  descriptionKey: string
-}> = [
-  {
-    name: 'ModelPrice',
-    labelKey: 'Model fixed pricing',
-    descriptionKey:
-      'JSON map of model → cost per request. Takes precedence over ratio based billing.',
-  },
-  {
-    name: 'ModelRatio',
-    labelKey: 'Model ratio',
-    descriptionKey: 'JSON map of model → multiplier applied to quota billing.',
-  },
-  {
-    name: 'CacheRatio',
-    labelKey: 'Prompt cache ratio',
-    descriptionKey: 'Optional ratio used when upstream cache hits occur.',
-  },
-  {
-    name: 'CreateCacheRatio',
-    labelKey: 'Create cache ratio',
-    descriptionKey:
-      'Ratio applied when creating cache entries for supported models.',
-  },
-  {
-    name: 'CompletionRatio',
-    labelKey: 'Completion ratio',
-    descriptionKey:
-      'Applies to custom completion endpoints. JSON map of model → ratio.',
-  },
-  {
-    name: 'ImageRatio',
-    labelKey: 'Image ratio',
-    descriptionKey: 'Configure per-model ratio for image inputs or outputs.',
-  },
-  {
-    name: 'AudioRatio',
-    labelKey: 'Audio ratio',
-    descriptionKey:
-      'Ratio applied to audio inputs where supported by the upstream model.',
-  },
-  {
-    name: 'AudioCompletionRatio',
-    labelKey: 'Audio completion ratio',
-    descriptionKey: 'Ratio applied to audio completions for streaming models.',
-  },
-]
-
-function ModelJsonTextareaField(props: {
-  form: UseFormReturn<ModelFormValues>
-  name: ModelJsonFieldName
-  label: string
-  description: string
-}) {
-  return (
-    <FormField
-      control={props.form.control}
-      name={props.name}
-      render={({ field }) => (
-        <FormItem className='flex min-w-0 flex-col gap-2'>
-          <FormLabel>{props.label}</FormLabel>
-          <FormControl>
-            <JsonCodeEditor
-              value={field.value}
-              onChange={(value) => field.onChange(value)}
-              name={field.name}
-              onBlur={field.onBlur}
-              textareaRef={field.ref}
-            />
-          </FormControl>
-          <FormDescription className='text-xs leading-5'>
-            {props.description}
-          </FormDescription>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
-  )
 }
 
 export const ModelRatioForm = memo(function ModelRatioForm({
@@ -301,7 +192,8 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                 const fieldMap: Record<string, keyof ModelFormValues> = {
                   'billing_setting.billing_mode': 'BillingMode',
                   'billing_setting.billing_expr': 'BillingExpr',
-                  'billing_setting.image_resolution_prices': 'ImageResolutionPrices',
+                  'billing_setting.image_resolution_prices':
+                    'ImageResolutionPrices',
                 }
                 const formField =
                   fieldMap[field] || (field as keyof ModelFormValues)
@@ -336,17 +228,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
           </div>
         ) : (
           <SettingsForm onSubmit={form.handleSubmit(onSave)}>
-            <div className='grid min-w-0 gap-x-5 gap-y-8 lg:grid-cols-2 2xl:grid-cols-3'>
-              {modelJsonFields.map((config) => (
-                <ModelJsonTextareaField
-                  key={config.name}
-                  form={form}
-                  name={config.name}
-                  label={t(config.labelKey)}
-                  description={t(config.descriptionKey)}
-                />
-              ))}
-            </div>
+            <ModelRatioJsonFields form={form} />
 
             <FormField
               control={form.control}

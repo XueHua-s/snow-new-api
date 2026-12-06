@@ -79,4 +79,3 @@ export type ModelSettings = {
   'model_deployment.ionet.api_key': string
   'model_deployment.ionet.enabled': boolean
 }
-

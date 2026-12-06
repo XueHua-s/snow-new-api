@@ -96,4 +96,3 @@ export type ContentSettings = {
   MjModeClearEnabled: boolean
   MjActionCheckSuccessEnabled: boolean
 }
-
