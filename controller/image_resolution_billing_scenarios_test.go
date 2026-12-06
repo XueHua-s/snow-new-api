@@ -101,6 +101,29 @@ func testImageResolutionEmptyResult(t *testing.T) {
 	assert.Equal(t, service.ImageResolutionSettlement{RequestedCount: 2}, requireImageSettlement(t, entry))
 }
 
+func testImageResolutionOverreturn(t *testing.T) {
+	f := setupImageBillingHTTP(t)
+	requireImagePriceSave(t, f.savePrices(imagePrices), imagePrices)
+	const raw = `{"data":[{"url":"https://images.invalid/first"},{"url":"https://images.invalid/second"},{"url":"https://images.invalid/third"}]}`
+	channel := f.addUpstream(t, 0, nil, func(w http.ResponseWriter, r *http.Request) {
+		assertImageUpstreamReservation(t, f, r, 1, 100)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, raw)
+	})
+	response := f.generate(1)
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	assert.Equal(t, raw, response.Body.String())
+	entry := f.assertCharge(t, channel, imageWalletQuota, imageTokenQuota, 150)
+	assert.Equal(t, service.ImageResolutionSettlement{
+		RequestedCount: 1, ActualCount: 3,
+		Images: []service.ImageResolutionImage{
+			{UnitPrice: .25, FallbackReason: "url_only"},
+			{UnitPrice: .25, FallbackReason: "url_only"},
+			{UnitPrice: .25, FallbackReason: "url_only"},
+		},
+	}, requireImageSettlement(t, entry))
+}
+
 func testImageResolutionFailureRefund(t *testing.T) {
 	for _, tc := range []struct {
 		name           string

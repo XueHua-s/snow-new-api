@@ -68,6 +68,7 @@ func TestImageResolutionBillingHTTP(t *testing.T) {
 	t.Run("actual dimensions mixed fallback and snapshot", testImageResolutionActualSettlement)
 	t.Run("insufficient funds stop before upstream", testImageResolutionInsufficientQuota)
 	t.Run("empty result settles at zero", testImageResolutionEmptyResult)
+	t.Run("extra returned images increase settlement", testImageResolutionOverreturn)
 	t.Run("failed response releases reservation", testImageResolutionFailureRefund)
 	t.Run("retry reserves final overridden count", testImageResolutionRetry)
 	t.Run("disabled uses legacy fixed price", testImageResolutionDisabled)
