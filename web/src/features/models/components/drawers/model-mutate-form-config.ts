@@ -71,7 +71,7 @@ export function getModelMutateDefaults(options?: Array<{ key: string; value: str
       ExposeRatioEnabled: false,
       'billing_setting.billing_mode': '{}',
       'billing_setting.billing_expr': '{}',
-  'billing_setting.image_resolution_prices': '{}',
+    'billing_setting.image_resolution_prices': '{}',
       'tool_price_setting.prices': '{}',
       TopupGroupRatio: '',
       GroupRatio: '',
