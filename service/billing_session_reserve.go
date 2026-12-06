@@ -98,7 +98,7 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 func (s *BillingSession) reserveFunding(delta int) error {
 	switch funding := s.funding.(type) {
 	case *WalletFunding:
-		if s.relayInfo.ImageResolutionPrice != nil {
+		if s.strictReservation {
 			reserved, err := model.TryReserveUserQuota(funding.userId, delta)
 			if err != nil {
 				return types.NewError(err, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
