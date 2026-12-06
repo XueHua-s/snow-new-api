@@ -53,7 +53,7 @@ import {
 } from './pricing-format'
 
 export function useModelPricingPanel(
-  { editData, onSave }: ModelPricingEditorPanelProps,
+  { editData, onSave, imageResolutionPrices, onImageResolutionChange }: ModelPricingEditorPanelProps,
   ref: React.ForwardedRef<ModelPricingEditorPanelHandle>
 ) {
   const { t } = useTranslation()
@@ -69,6 +69,10 @@ export function useModelPricingPanel(
   const [billingExpr, setBillingExpr] = useState('')
   const [requestRuleExpr, setRequestRuleExpr] = useState('')
   const [editorReloadToken, setEditorReloadToken] = useState(0)
+  const [imagePricingDraft, setImagePricingDraft] = useState(imageResolutionPrices ?? '')
+  useEffect(() => setImagePricingDraft(imageResolutionPrices ?? ''), [imageResolutionPrices, editData?.name])
+  void onImageResolutionChange
+
   const isEditMode = !!editData
 
   const form = useForm<ModelPricingFormValues>({
@@ -399,6 +403,8 @@ export function useModelPricingPanel(
     requestRuleExpr,
     setRequestRuleExpr,
     editorReloadToken,
+    imagePricingDraft,
+    setImagePricingDraft,
     isEditMode,
     form,
     handlePromptPriceChange,

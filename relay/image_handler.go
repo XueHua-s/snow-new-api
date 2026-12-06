@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"strings"
 
@@ -42,6 +43,9 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 	if adaptor == nil {
 		return types.NewError(fmt.Errorf("invalid api type: %d", info.ApiType), types.ErrorCodeInvalidApiType, types.ErrOptionWithSkipRetry())
 	}
+	if info.ImageResolutionPrice != nil && !supportsImageResolutionBilling(info.ApiType) {
+		return types.NewErrorWithStatusCode(fmt.Errorf("selected channel does not support image resolution billing"), types.ErrorCodeInvalidApiType, http.StatusBadGateway)
+	}
 	adaptor.Init(info)
 
 	var requestBody io.Reader
@@ -50,6 +54,15 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 		storage, err := common.GetBodyStorage(c)
 		if err != nil {
 			return types.NewErrorWithStatusCode(err, types.ErrorCodeReadRequestBodyFailed, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
+		}
+		if info.ImageResolutionPrice != nil {
+			body, err := storage.Bytes()
+			if err != nil {
+				return types.NewErrorWithStatusCode(err, types.ErrorCodeReadRequestBodyFailed, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
+			}
+			if billingErr := reserveImageResolutionBilling(c, info, body); billingErr != nil {
+				return billingErr
+			}
 		}
 		requestBody = common.NewReplayableBodyReader(storage)
 	} else {
@@ -61,6 +74,9 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 
 		switch convertedRequest.(type) {
 		case *bytes.Buffer:
+			if info.ImageResolutionPrice != nil {
+				return invalidImageBillingRequest(fmt.Errorf("image resolution billing requires an upstream JSON request"))
+			}
 			requestBody = convertedRequest.(io.Reader)
 		default:
 			jsonData, err := common.Marshal(convertedRequest)
@@ -73,6 +89,12 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 				jsonData, err = relaycommon.ApplyParamOverrideWithRelayInfo(jsonData, info)
 				if err != nil {
 					return newAPIErrorFromParamOverride(err)
+				}
+			}
+
+			if info.ImageResolutionPrice != nil {
+				if billingErr := reserveImageResolutionBilling(c, info, jsonData); billingErr != nil {
+					return billingErr
 				}
 			}
 
@@ -96,7 +118,9 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 	var httpResp *http.Response
 	if resp != nil {
 		httpResp = resp.(*http.Response)
-		info.IsStream = info.IsStream || strings.HasPrefix(httpResp.Header.Get("Content-Type"), "text/event-stream")
+		if info.ImageResolutionPrice == nil {
+			info.IsStream = info.IsStream || strings.HasPrefix(httpResp.Header.Get("Content-Type"), "text/event-stream")
+		}
 		if httpResp.StatusCode != http.StatusOK {
 			if httpResp.StatusCode == http.StatusCreated && info.ApiType == constant.APITypeReplicate {
 				// replicate channel returns 201 Created when using Prefer: wait, treat it as success.
@@ -110,11 +134,27 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 		}
 	}
 
+	if info.ImageResolutionPrice != nil {
+		if httpResp == nil {
+			return types.NewErrorWithStatusCode(fmt.Errorf("upstream returned no image response"), types.ErrorCodeBadResponseBody, http.StatusBadGateway)
+		}
+		mediaType, _, _ := mime.ParseMediaType(httpResp.Header.Get("Content-Type"))
+		if info.IsStream || strings.EqualFold(mediaType, "text/event-stream") {
+			service.CloseResponseBodyGracefully(httpResp)
+			info.IsStream = false // Keep a later attempt on the non-streaming path.
+			return types.NewErrorWithStatusCode(fmt.Errorf("upstream returned an unexpected image stream"), types.ErrorCodeBadResponseBody, http.StatusBadGateway)
+		}
+	}
+
 	usage, newAPIError := adaptor.DoResponse(c, httpResp, info)
 	if newAPIError != nil {
 		// reset status code 重置状态码
 		service.ResetStatusCode(newAPIError, statusCodeMappingStr)
 		return newAPIError
+	}
+
+	if info.ImageResolutionPrice != nil {
+		return nil // The OpenAI image response handler already settled the charge.
 	}
 
 	imageN := uint(1)

@@ -61,14 +61,17 @@ import {
   type ModelRatioData,
 } from './model-pricing-core'
 import { PriceInput, PriceLane } from './model-pricing-inputs'
-import { useAdminCurrencySymbol } from './pricing-format'
 import { TieredPricingEditor } from './tiered-pricing-editor'
+import { useAdminCurrencySymbol } from './pricing-format'
+import { ImageResolutionPricingEditor } from './image-resolution-pricing-editor'
 import { useModelPricingPanel } from './use-model-pricing-panel'
 
 type ModelPricingSheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   editData?: ModelRatioData | null
+  imageResolutionPrices?: string
+  onImageResolutionChange?: (model: string, value: string) => void
   onSave?: () => void | Promise<void>
   isSaving?: boolean
 }
@@ -88,7 +91,7 @@ export const ModelPricingSheet = forwardRef<
   ModelPricingEditorPanelHandle,
   ModelPricingSheetProps
 >(function ModelPricingSheet(
-  { open, onOpenChange, editData, onSave, isSaving },
+  { open, onOpenChange, editData, imageResolutionPrices, onImageResolutionChange, onSave, isSaving },
   ref
 ) {
   const { t } = useTranslation()
@@ -108,6 +111,8 @@ export const ModelPricingSheet = forwardRef<
         <ModelPricingEditorPanel
           ref={ref}
           editData={editData}
+          imageResolutionPrices={imageResolutionPrices}
+          onImageResolutionChange={onImageResolutionChange}
           onSave={onSave}
           isSaving={isSaving}
           className='h-full rounded-none border-0'
@@ -121,7 +126,7 @@ export const ModelPricingEditorPanel = forwardRef<
   ModelPricingEditorPanelHandle,
   ModelPricingEditorPanelProps
 >(function ModelPricingEditorPanel(
-  { editData, className, onSave, isSaving }: ModelPricingEditorPanelProps,
+  { editData, className, onSave, isSaving, imageResolutionPrices, onImageResolutionChange }: ModelPricingEditorPanelProps,
   ref: React.ForwardedRef<ModelPricingEditorPanelHandle>
 ) {
   const { t } = useTranslation()
@@ -135,6 +140,8 @@ export const ModelPricingEditorPanel = forwardRef<
     setBillingExpr,
     requestRuleExpr,
     setRequestRuleExpr,
+    imagePricingDraft,
+    setImagePricingDraft,
     editorReloadToken,
     isEditMode,
     form,
@@ -146,7 +153,7 @@ export const ModelPricingEditorPanel = forwardRef<
     previewRows,
     warnings,
     showActions,
-  } = useModelPricingPanel({ editData, className, onSave, isSaving }, ref)
+  } = useModelPricingPanel({ editData, className, onSave, isSaving, imageResolutionPrices, onImageResolutionChange }, ref)
   return (
     <div
       className={cn(
@@ -173,6 +180,14 @@ export const ModelPricingEditorPanel = forwardRef<
           <div className='min-h-0 flex-1 overflow-y-auto p-4 pb-6'>
             <div className='grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(220px,260px)]'>
               <FieldGroup>
+                <ImageResolutionPricingEditor
+                  modelName={watchedValues.name}
+                  value={imagePricingDraft}
+                  onChange={(value) => {
+                    setImagePricingDraft(value)
+                    onImageResolutionChange?.(watchedValues.name, value)
+                  }}
+                />
                 {warnings.length > 0 && (
                   <Alert variant='destructive'>
                     <AlertTriangle data-icon='inline-start' />

@@ -49,6 +49,22 @@ func OpenaiImageHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.
 		return nil, types.WithOpenAIError(*oaiError, resp.StatusCode)
 	}
 
+	if info != nil && info.ImageResolutionPrice != nil {
+		result, inspectErr := inspectImageResolutionBody(responseBody, info)
+		if inspectErr != nil {
+			return nil, types.NewOpenAIError(inspectErr, types.ErrorCodeBadResponseBody, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
+		}
+		info.SetFirstResponseTime()
+		if upstreamID := resp.Header.Get(common.RequestIdKey); upstreamID != "" {
+			c.Set(common.UpstreamRequestIdKey, upstreamID)
+		}
+		if settleErr := service.SettleImageResolutionBilling(c, info, result); settleErr != nil {
+			return nil, settleErr
+		}
+		service.IOCopyBytesGracefully(c, resp, responseBody)
+		return &usageResp.Usage, nil
+	}
+
 	updateOpenAIImageCount(info, gjson.GetBytes(responseBody, "data.#").Int())
 
 	// 写入新的 response body

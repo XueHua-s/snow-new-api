@@ -54,6 +54,8 @@ export type ModelRatioVisualEditorProps = {
   audioCompletionRatio: string
   billingMode: string
   billingExpr: string
+  savedImageResolutionPrices: string
+  imageResolutionPrices: string
   candidateModelNames?: string[]
   candidateModelsLoading?: boolean
   filterMode?: 'all' | 'unset'
@@ -91,6 +93,8 @@ const ModelRatioVisualEditorComponent = forwardRef<
     audioCompletionRatio,
     billingMode,
     billingExpr,
+    savedImageResolutionPrices,
+    imageResolutionPrices,
     candidateModelNames,
     candidateModelsLoading,
     filterMode = 'all',
@@ -137,6 +141,8 @@ const ModelRatioVisualEditorComponent = forwardRef<
       audioCompletionRatio,
       billingMode,
       billingExpr,
+      savedImageResolutionPrices,
+      imageResolutionPrices,
       candidateModelNames,
       candidateModelsLoading,
       filterMode,
@@ -249,6 +255,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
             <ModelPricingEditorPanel
               ref={editorPanelRef}
               editData={editData}
+              imageResolutionPrices={imageResolutionPrices}
               onSave={onSave}
               isSaving={isSaving}
               className='h-full min-h-0'
@@ -289,6 +296,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
           open={sheetOpen}
           onOpenChange={setSheetOpen}
           editData={editData}
+          imageResolutionPrices={imageResolutionPrices}
           onSave={onSave}
           isSaving={isSaving}
         />
@@ -323,6 +331,8 @@ export const ModelRatioVisualEditor = memo(
       prevProps.audioCompletionRatio === nextProps.audioCompletionRatio &&
       prevProps.billingMode === nextProps.billingMode &&
       prevProps.billingExpr === nextProps.billingExpr &&
+      prevProps.savedImageResolutionPrices === nextProps.savedImageResolutionPrices &&
+      prevProps.imageResolutionPrices === nextProps.imageResolutionPrices &&
       prevProps.candidateModelNames === nextProps.candidateModelNames &&
       prevProps.candidateModelsLoading === nextProps.candidateModelsLoading &&
       prevProps.filterMode === nextProps.filterMode &&

@@ -50,7 +50,47 @@ export function BillingBreakdown(props: {
   const fmtPrice = (usd: number) => formatBillingCurrencyFromUSD(usd, priceOpts)
   const baseInputUSD = other.model_ratio != null ? other.model_ratio * 2.0 : 0
 
-  if (isTieredExpr) {
+  if (other.billing_mode === 'image_resolution') {
+    rows.push({
+      label: t('Billing Mode'),
+      value: t('Image resolution pricing'),
+    })
+    if (other.image_resolution) {
+      rows.push(
+        {
+          label: t('Requested images'),
+          value: String(other.image_resolution.requested_count),
+        },
+        {
+          label: t('Generated images'),
+          value: String(other.image_resolution.actual_count),
+        }
+      )
+      for (const [index, image] of (
+        other.image_resolution.images ?? []
+      ).entries()) {
+        const details = [fmtPrice(image.unit_price)]
+        if (image.width && image.height) {
+          details.unshift(`${image.width} × ${image.height}`)
+        }
+        switch (image.fallback_reason) {
+          case 'url_only':
+            details.push(t('URL only'))
+            break
+          case 'unreadable_dimensions':
+            details.push(t('Unreadable dimensions'))
+            break
+          case 'unpriced_resolution':
+            details.push(t('Unpriced resolution'))
+            break
+        }
+        rows.push({
+          label: `${t('Image')} ${index + 1}`,
+          value: details.join(' · '),
+        })
+      }
+    }
+  } else if (isTieredExpr) {
     rows.push({
       label: t('Billing Mode'),
       value: t('Dynamic Pricing'),

@@ -95,6 +95,7 @@ export const createModelSchema = (t: Translate) =>
     ExposeRatioEnabled: z.boolean(),
     BillingMode: createJsonStringField(t),
     BillingExpr: createJsonStringField(t),
+    ImageResolutionPrices: createJsonStringField(t),
   })
 
 export const createGroupSchema = (t: Translate) =>

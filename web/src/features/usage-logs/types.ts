@@ -192,6 +192,16 @@ export interface LogOtherData {
   // expression; the matched tier and request-rule traces come from the actual
   // settlement run.
   billing_mode?: string
+  image_resolution?: {
+    requested_count: number
+    actual_count: number
+    images?: {
+      width?: number
+      height?: number
+      unit_price: number
+      fallback_reason?: string
+    }[]
+  }
   expr_b64?: string
   matched_tier?: string
   request_rules?: RequestRuleTrace[]

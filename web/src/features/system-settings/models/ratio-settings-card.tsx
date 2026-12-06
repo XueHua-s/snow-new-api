@@ -99,6 +99,7 @@ export function RatioSettingsCard({
     ExposeRatioEnabled: modelDefaults.ExposeRatioEnabled,
     BillingMode: normalizeJsonString(modelDefaults.BillingMode),
     BillingExpr: normalizeJsonString(modelDefaults.BillingExpr),
+    ImageResolutionPrices: normalizeJsonString(modelDefaults.ImageResolutionPrices),
   })
   const [savedModelValues, setSavedModelValues] = useState(
     modelNormalizedDefaults.current
@@ -136,6 +137,7 @@ export function RatioSettingsCard({
       ),
       BillingMode: formatJsonForTextarea(modelDefaults.BillingMode),
       BillingExpr: formatJsonForTextarea(modelDefaults.BillingExpr),
+      ImageResolutionPrices: formatJsonForTextarea(modelDefaults.ImageResolutionPrices),
     },
   })
 
@@ -170,6 +172,7 @@ export function RatioSettingsCard({
       ExposeRatioEnabled: modelDefaults.ExposeRatioEnabled,
       BillingMode: normalizeJsonString(modelDefaults.BillingMode),
       BillingExpr: normalizeJsonString(modelDefaults.BillingExpr),
+    ImageResolutionPrices: normalizeJsonString(modelDefaults.ImageResolutionPrices),
     }
     setSavedModelValues(modelNormalizedDefaults.current)
 
@@ -187,6 +190,7 @@ export function RatioSettingsCard({
       ),
       BillingMode: formatJsonForTextarea(modelDefaults.BillingMode),
       BillingExpr: formatJsonForTextarea(modelDefaults.BillingExpr),
+      ImageResolutionPrices: formatJsonForTextarea(modelDefaults.ImageResolutionPrices),
     })
   }, [modelDefaults, modelForm])
 
@@ -228,6 +232,7 @@ export function RatioSettingsCard({
         ImageRatio: normalizeJsonString(values.ImageRatio),
         AudioRatio: normalizeJsonString(values.AudioRatio),
         AudioCompletionRatio: normalizeJsonString(values.AudioCompletionRatio),
+        ImageResolutionPrices: normalizeJsonString(values.ImageResolutionPrices),
         ExposeRatioEnabled: values.ExposeRatioEnabled,
         BillingMode: normalizeJsonString(values.BillingMode),
         BillingExpr: normalizeJsonString(values.BillingExpr),
@@ -236,6 +241,7 @@ export function RatioSettingsCard({
       const apiKeyMap: Record<string, string> = {
         BillingMode: 'billing_setting.billing_mode',
         BillingExpr: 'billing_setting.billing_expr',
+        ImageResolutionPrices: 'billing_setting.image_resolution_prices',
       }
 
       const updates = (

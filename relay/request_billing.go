@@ -9,11 +9,13 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
+	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/samber/lo"
 )
@@ -45,6 +47,14 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.N
 			message := fmt.Sprintf("user sensitive words detected: %s", strings.Join(words, ", "))
 			logger.LogWarn(c, message)
 			return types.NewError(errors.New(message), types.ErrorCodeSensitiveWordsDetected)
+		}
+	}
+
+	if info.RelayFormat == types.RelayFormatOpenAIImage && info.RelayMode == relayconstant.RelayModeImagesGenerations && !info.IsStream {
+		info.ImageResolutionPrice = billing_setting.GetImageResolutionPrice(info.OriginModelName)
+		if info.ImageResolutionPrice != nil {
+			info.ForcePreConsume = true
+			return nil // Reserve after conversion and parameter overrides on each attempt.
 		}
 	}
 
