@@ -98,8 +98,7 @@ func updateOptionMap(key string, value string) (err error) {
 		return nil // 已由配置系统处理
 	}
 
-	if updatePermissionOption(key, value) || updateBooleanOption(key, value) {
-		return nil
-	}
+	updatePermissionOption(key, value)
+	updateBooleanOption(key, value)
 	return updateScalarOption(key, value)
 }
