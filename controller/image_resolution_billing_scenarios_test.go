@@ -24,7 +24,9 @@ func testImageResolutionActualSettlement(t *testing.T) {
 	tall := imageBillingPNG(t, 8, 16)
 	raw := fmt.Sprintf("{\n  \"data\": [{\"b64_json\":%q},{\"b64_json\":%q},{\"url\":%q}], \"extra\":true\n}\n", wide, tall, imageURL)
 	priceUpdates := make(chan *httptest.ResponseRecorder, 1)
-	upstream := f.addUpstream(t, 0, nil, func(w http.ResponseWriter, r *http.Request) {
+	secretFixture := "synthetic-token-not-a-credential"
+	override := common.GetPointer(`{"operations":[{"path":"prompt","mode":"set","value":"https://images.invalid/path?token=` + secretFixture + `"}]}`)
+	upstream := f.addUpstream(t, 0, override, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, imageBillingPath, r.URL.Path)
 		assertImageUpstreamReservation(t, f, r, 3, 300)
 		priceUpdates <- f.savePrices(newPrices)
@@ -42,6 +44,8 @@ func testImageResolutionActualSettlement(t *testing.T) {
 	}
 	entry := f.assertCharge(t, upstream, imageWalletQuota, imageTokenQuota, 150)
 	assert.NotContains(t, entry.Other, imageURL)
+	assert.NotContains(t, entry.Other, secretFixture)
+	assert.NotContains(t, entry.Other, "\"po\"")
 	assert.NotContains(t, entry.Other, wide)
 	assert.NotContains(t, entry.Other, tall)
 	assert.Equal(t, service.ImageResolutionSettlement{

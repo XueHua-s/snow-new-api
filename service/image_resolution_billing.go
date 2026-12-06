@@ -77,6 +77,9 @@ func SettleImageResolutionBilling(c *gin.Context, info *relaycommon.RelayInfo, r
 	delete(other, "cache_tokens")
 	delete(other, "cache_ratio")
 	delete(other, "model_price")
+	// Image-resolution logs intentionally omit raw parameter overrides. They can
+	// contain secrets such as signed URLs and are unrelated to billing details.
+	delete(other, "po")
 	other["billing_mode"] = "image_resolution"
 	other["image_resolution"] = result
 	attachQuotaSaturation(c, info, other)
