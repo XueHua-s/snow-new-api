@@ -1,7 +1,7 @@
 /*
 Copyright (C) 2023-2026 QuantumNous
 */
-import type { ModelRatioVisualEditorProps } from "./model-ratio-visual-editor-content";
+import type { ModelRatioVisualEditorProps } from "./model-ratio-visual-editor-types";
 
 export function areModelRatioVisualEditorPropsEqual(
   prevProps: ModelRatioVisualEditorProps,
