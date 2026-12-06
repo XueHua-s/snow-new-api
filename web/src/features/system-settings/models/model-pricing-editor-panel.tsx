@@ -64,8 +64,6 @@ export type ModelPricingEditorPanelProps = {
   className?: string;
   onSave?: () => void | Promise<void>;
   isSaving?: boolean;
-  imageResolutionPrices?: string;
-  onImageResolutionChange?: (model: string, value: string) => void;
 };
 
 export type ModelPricingEditorPanelHandle = {
@@ -113,14 +111,7 @@ export const ModelPricingEditorPanel = forwardRef<
   ModelPricingEditorPanelHandle,
   ModelPricingEditorPanelProps
 >(function ModelPricingEditorPanel(
-  {
-    editData,
-    className,
-    onSave,
-    isSaving,
-    imageResolutionPrices,
-    onImageResolutionChange,
-  }: ModelPricingEditorPanelProps,
+  { editData, className, onSave, isSaving }: ModelPricingEditorPanelProps,
   ref: React.ForwardedRef<ModelPricingEditorPanelHandle>,
 ) {
   const { t } = useTranslation();
@@ -153,8 +144,6 @@ export const ModelPricingEditorPanel = forwardRef<
       className,
       onSave,
       isSaving,
-      imageResolutionPrices,
-      onImageResolutionChange,
     },
     ref,
   );

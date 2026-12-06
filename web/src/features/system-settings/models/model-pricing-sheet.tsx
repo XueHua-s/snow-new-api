@@ -29,14 +29,15 @@ import {
 } from "@/components/ui/sheet";
 
 import type { ModelRatioData } from "./model-pricing-core";
-import { ModelPricingEditorPanel, type ModelPricingEditorPanelHandle } from "./model-pricing-editor-panel";
+import {
+  ModelPricingEditorPanel,
+  type ModelPricingEditorPanelHandle,
+} from "./model-pricing-editor-panel";
 
 type ModelPricingSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editData?: ModelRatioData | null;
-  imageResolutionPrices?: string;
-  onImageResolutionChange?: (model: string, value: string) => void;
   onSave?: () => void | Promise<void>;
   isSaving?: boolean;
 };
@@ -45,15 +46,7 @@ export const ModelPricingSheet = forwardRef<
   ModelPricingEditorPanelHandle,
   ModelPricingSheetProps
 >(function ModelPricingSheet(
-  {
-    open,
-    onOpenChange,
-    editData,
-    imageResolutionPrices,
-    onImageResolutionChange,
-    onSave,
-    isSaving,
-  },
+  { open, onOpenChange, editData, onSave, isSaving },
   ref,
 ) {
   const { t } = useTranslation();
@@ -73,8 +66,6 @@ export const ModelPricingSheet = forwardRef<
         <ModelPricingEditorPanel
           ref={ref}
           editData={editData}
-          imageResolutionPrices={editData?.imageResolutionPricing ?? ""}
-          onImageResolutionChange={onImageResolutionChange}
           onSave={onSave}
           isSaving={isSaving}
           className="h-full rounded-none border-0"
