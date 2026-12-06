@@ -125,8 +125,21 @@ func parseImageResolutionPrices(value string) (map[string]*ImageResolutionPrice,
 				return nil, fmt.Errorf("unknown field %q for %q", field, model)
 			}
 		}
-		if tiers, ok := fields["tiers"]; ok && common.GetJsonType(tiers) != "array" {
-			return nil, fmt.Errorf("tiers for %q must be an array", model)
+		if tiersRaw, ok := fields["tiers"]; ok {
+			var rawTiers []common.RawMessage
+			if err := common.Unmarshal(tiersRaw, &rawTiers); err != nil {
+				return nil, fmt.Errorf("tiers for %q must be an array", model)
+			}
+			for index, rawTier := range rawTiers {
+				var tierFields map[string]common.RawMessage
+				if err := common.Unmarshal(rawTier, &tierFields); err != nil {
+					return nil, fmt.Errorf("tier %d for %q must be an object", index, model)
+				}
+				priceRaw, hasPrice := tierFields["price"]
+				if !hasPrice || common.GetJsonType(priceRaw) != "number" {
+					return nil, fmt.Errorf("tier %d price for %q must be a number", index, model)
+				}
+			}
 		}
 		var price ImageResolutionPrice
 		if err := common.Unmarshal(rawPrice, &price); err != nil {
