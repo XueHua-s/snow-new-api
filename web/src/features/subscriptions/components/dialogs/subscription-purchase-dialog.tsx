@@ -322,7 +322,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
           <div className='flex items-center justify-between'>
             <span className='text-sm font-medium'>{t('Amount Due')}</span>
             <span className='text-primary text-lg font-bold'>
-              {formatLocalCurrencyAmount(price)}
+              {formatLocalCurrencyAmount(Number(price))}
             </span>
           </div>
         </div>
