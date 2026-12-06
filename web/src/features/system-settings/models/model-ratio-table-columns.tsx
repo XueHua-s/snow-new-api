@@ -23,13 +23,13 @@ import { StaticRowActions } from '@/components/data-table/static/static-row-acti
 import { StatusBadge } from '@/components/status-badge'
 import { Checkbox } from '@/components/ui/checkbox'
 
+import type { ModelRow } from './model-pricing-snapshots'
 import {
   getModeLabel,
   getModeVariant,
   getPriceDetail,
   getPriceSummary,
-  type ModelRow,
-} from './model-pricing-snapshots'
+} from './model-pricing-summary'
 
 const filterBySelectedValues = (
   rowValue: unknown,

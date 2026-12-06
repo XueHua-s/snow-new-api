@@ -132,6 +132,7 @@ export function useModelPricingRows({
     savedAudioCompletionRatio,
     savedBillingMode,
     savedBillingExpr,
+    savedImageResolutionPrices,
     modelPrice,
     modelRatio,
     cacheRatio,
@@ -142,6 +143,7 @@ export function useModelPricingRows({
     audioCompletionRatio,
     billingMode,
     billingExpr,
+    imageResolutionPrices,
   ])
   return { models }
 }
