@@ -3988,7 +3988,7 @@
     "Reroll": "Quay lại",
     "Research, analysis, scientific reasoning": "Nghiên cứu, phân tích, suy luận khoa học",
     "Resend ({{seconds}}s)": "Gửi lại ({{seconds}}s)",
-    "Reservation uses the highest listed or fallback price multiplied by the requested count. Final billing uses the sizes returned by the model.": "Reservation uses the highest listed or fallback price multiplied by the requested count. Final billing uses the sizes returned by the model.",
+    "Reservation uses the highest listed or fallback price multiplied by the requested count. Final billing uses the sizes returned by the model.": "Khoản giữ chỗ bằng giá cao nhất trong các giá đã khai báo hoặc giá dự phòng nhân với số lượng yêu cầu. Thanh toán cuối cùng dùng kích thước do mô hình trả về.",
     "Reserved amount: {{total}} for {{count}} images": "Reserved amount: {{total}} for {{count}} images",
     "Reserved for viewing complete channel keys after secure verification.": "Dành riêng để xem khóa kênh đầy đủ sau khi xác minh bảo mật.",
     "Reset": "Đặt lại",

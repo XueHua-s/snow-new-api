@@ -3990,7 +3990,7 @@
     "Reroll": "重繪",
     "Research, analysis, scientific reasoning": "研究、分析與科學推理",
     "Resend ({{seconds}}s)": "重新發送 ({{seconds}}s)",
-    "Reservation uses the highest listed or fallback price multiplied by the requested count. Final billing uses the sizes returned by the model.": "Reservation uses the highest listed or fallback price multiplied by the requested count. Final billing uses the sizes returned by the model.",
+    "Reservation uses the highest listed or fallback price multiplied by the requested count. Final billing uses the sizes returned by the model.": "預扣金額按已列出價格或回退價格中的最高值乘以請求數量計算。最終計費使用模型回傳的圖片尺寸。",
     "Reserved amount: {{total}} for {{count}} images": "預扣金額：{{total}}（{{count}} 張）",
     "Reserved for viewing complete channel keys after secure verification.": "預留用於在安全驗證後查看完整渠道金鑰。",
     "Reset": "重置",

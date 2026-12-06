@@ -44,6 +44,7 @@ export type ModelRatioVisualEditorProps = {
   savedAudioCompletionRatio: string
   savedBillingMode: string
   savedBillingExpr: string
+  savedImageResolutionPrices: string
   modelPrice: string
   modelRatio: string
   cacheRatio: string
@@ -54,7 +55,6 @@ export type ModelRatioVisualEditorProps = {
   audioCompletionRatio: string
   billingMode: string
   billingExpr: string
-  savedImageResolutionPrices: string
   imageResolutionPrices: string
   candidateModelNames?: string[]
   candidateModelsLoading?: boolean
@@ -83,6 +83,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
     savedAudioCompletionRatio,
     savedBillingMode,
     savedBillingExpr,
+    savedImageResolutionPrices,
     modelPrice,
     modelRatio,
     cacheRatio,
@@ -93,7 +94,6 @@ const ModelRatioVisualEditorComponent = forwardRef<
     audioCompletionRatio,
     billingMode,
     billingExpr,
-    savedImageResolutionPrices,
     imageResolutionPrices,
     candidateModelNames,
     candidateModelsLoading,
@@ -131,6 +131,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
       savedAudioCompletionRatio,
       savedBillingMode,
       savedBillingExpr,
+      savedImageResolutionPrices,
       modelPrice,
       modelRatio,
       cacheRatio,
@@ -141,7 +142,6 @@ const ModelRatioVisualEditorComponent = forwardRef<
       audioCompletionRatio,
       billingMode,
       billingExpr,
-      savedImageResolutionPrices,
       imageResolutionPrices,
       candidateModelNames,
       candidateModelsLoading,
@@ -153,9 +153,9 @@ const ModelRatioVisualEditorComponent = forwardRef<
     ref
   )
   return (
-    <div className='flex flex-col gap-4'>
-      <div className='grid h-[clamp(720px,calc(100vh-12rem),900px)] min-h-0 gap-4 md:grid-cols-[minmax(300px,0.72fr)_minmax(520px,1.28fr)] xl:grid-cols-[minmax(320px,0.68fr)_minmax(640px,1.32fr)]'>
-        <div className='flex min-h-0 min-w-0 flex-col gap-3'>
+    <div className="flex flex-col gap-4">
+      <div className="grid h-[clamp(720px,calc(100vh-12rem),900px)] min-h-0 gap-4 md:grid-cols-[minmax(300px,0.72fr)_minmax(520px,1.28fr)] xl:grid-cols-[minmax(320px,0.68fr)_minmax(640px,1.32fr)]">
+        <div className="flex min-h-0 min-w-0 flex-col gap-3">
           <DataTableToolbar
             table={table}
             searchPlaceholder={t('Search models...')}
@@ -186,7 +186,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
             preActions={
               filterMode === 'unset' ? undefined : (
                 <Button onClick={handleAdd}>
-                  <Plus data-icon='inline-start' />
+                  <Plus data-icon="inline-start" />
                   {t('Add model')}
                 </Button>
               )
@@ -194,18 +194,18 @@ const ModelRatioVisualEditorComponent = forwardRef<
           />
 
           {!hasRows ? (
-            <div className='text-muted-foreground rounded-lg border border-dashed p-8 text-center'>
+            <div className="text-muted-foreground rounded-lg border border-dashed p-8 text-center">
               {emptyStateText}
             </div>
           ) : (
             <DataTableView
               table={table}
-              containerClassName='min-h-0 flex-1 rounded-md'
-              tableContainerClassName='h-full'
-              tableClassName='min-w-[852px] table-fixed'
-              tableHeaderClassName='[&_tr]:border-b-0'
-              splitHeaderScrollClassName='h-full'
-              bodyContainerClassName='[scrollbar-gutter:stable]'
+              containerClassName="min-h-0 flex-1 rounded-md"
+              tableContainerClassName="h-full"
+              tableClassName="min-w-[852px] table-fixed"
+              tableHeaderClassName="[&_tr]:border-b-0"
+              splitHeaderScrollClassName="h-full"
+              bodyContainerClassName="[scrollbar-gutter:stable]"
               splitHeader
               pinnedColumns={[
                 {
@@ -215,11 +215,11 @@ const ModelRatioVisualEditorComponent = forwardRef<
               ]}
               colgroup={
                 <colgroup>
-                  <col className='w-9' />
-                  <col className='w-[300px]' />
-                  <col className='w-[120px]' />
-                  <col className='w-[300px]' />
-                  <col className='w-auto' />
+                  <col className="w-9" />
+                  <col className="w-[300px]" />
+                  <col className="w-[120px]" />
+                  <col className="w-[300px]" />
+                  <col className="w-auto" />
                 </colgroup>
               }
               renderRow={(row, { getCellClassName }) => (
@@ -250,29 +250,31 @@ const ModelRatioVisualEditorComponent = forwardRef<
           {hasRows && <DataTablePagination table={table} />}
         </div>
 
-        <div className='hidden min-h-0 min-w-0 md:block'>
+        <div className="hidden min-h-0 min-w-0 md:block">
           {editorOpen ? (
             <ModelPricingEditorPanel
               ref={editorPanelRef}
               editData={editData}
-              imageResolutionPrices={imageResolutionPrices}
+              imageResolutionPrices={
+                editData?.imageResolutionPricing ?? imageResolutionPrices
+              }
               onSave={onSave}
               isSaving={isSaving}
-              className='h-full min-h-0'
+              className="h-full min-h-0"
             />
           ) : (
-            <div className='bg-card text-muted-foreground flex h-full min-h-0 flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-6 text-center'>
-              <div className='text-foreground text-base font-medium'>
+            <div className="bg-card text-muted-foreground flex h-full min-h-0 flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-6 text-center">
+              <div className="text-foreground text-base font-medium">
                 {t('Select a model to edit pricing')}
               </div>
-              <p className='max-w-sm text-sm'>
+              <p className="max-w-sm text-sm">
                 {t(
                   'Use the full-width table to scan prices, then select a row to edit it here.'
                 )}
               </p>
               {filterMode !== 'unset' && (
-                <Button variant='outline' onClick={handleAdd}>
-                  <Plus data-icon='inline-start' />
+                <Button variant="outline" onClick={handleAdd}>
+                  <Plus data-icon="inline-start" />
                   {t('Add model')}
                 </Button>
               )}
@@ -282,8 +284,8 @@ const ModelRatioVisualEditorComponent = forwardRef<
       </div>
 
       <DataTableBulkActions table={table} entityName={t('model')}>
-        <Button size='sm' disabled={!editData} onClick={handleBatchCopy}>
-          <Copy data-icon='inline-start' />
+        <Button size="sm" disabled={!editData} onClick={handleBatchCopy}>
+          <Copy data-icon="inline-start" />
           {editData
             ? t('Copy {{name}} pricing', { name: editData.name })
             : t('Open a source model first')}
@@ -331,7 +333,8 @@ export const ModelRatioVisualEditor = memo(
       prevProps.audioCompletionRatio === nextProps.audioCompletionRatio &&
       prevProps.billingMode === nextProps.billingMode &&
       prevProps.billingExpr === nextProps.billingExpr &&
-      prevProps.savedImageResolutionPrices === nextProps.savedImageResolutionPrices &&
+      prevProps.savedImageResolutionPrices ===
+        nextProps.savedImageResolutionPrices &&
       prevProps.imageResolutionPrices === nextProps.imageResolutionPrices &&
       prevProps.candidateModelNames === nextProps.candidateModelNames &&
       prevProps.candidateModelsLoading === nextProps.candidateModelsLoading &&

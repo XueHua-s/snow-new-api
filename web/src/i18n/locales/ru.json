@@ -3988,7 +3988,7 @@
     "Reroll": "Повторить",
     "Research, analysis, scientific reasoning": "Исследования, анализ, научные рассуждения",
     "Resend ({{seconds}}s)": "Отправить повторно ({{seconds}}с)",
-    "Reservation uses the highest listed or fallback price multiplied by the requested count. Final billing uses the sizes returned by the model.": "Reservation uses the highest listed or fallback price multiplied by the requested count. Final billing uses the sizes returned by the model.",
+    "Reservation uses the highest listed or fallback price multiplied by the requested count. Final billing uses the sizes returned by the model.": "Резерв рассчитывается как максимальная указанная или резервная цена, умноженная на запрошенное количество. При окончательном списании используются размеры, возвращённые моделью.",
     "Reserved amount: {{total}} for {{count}} images": "Reserved amount: {{total}} for {{count}} images",
     "Reserved for viewing complete channel keys after secure verification.": "Зарезервировано для просмотра полных ключей каналов после безопасной проверки.",
     "Reset": "Сброс",

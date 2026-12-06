@@ -48,6 +48,7 @@ export function useModelPricingRows({
     audioCompletionRatio: savedAudioCompletionRatio,
     billingMode: savedBillingMode,
     billingExpr: savedBillingExpr,
+    imageResolutionPrices: savedImageResolutionPrices,
   } = saved
   const {
     modelPrice,
@@ -60,6 +61,7 @@ export function useModelPricingRows({
     audioCompletionRatio,
     billingMode,
     billingExpr,
+    imageResolutionPrices,
   } = draft
   const models = useMemo(() => {
     const savedRows = buildModelSnapshots({
@@ -73,6 +75,7 @@ export function useModelPricingRows({
       audioCompletionRatio: savedAudioCompletionRatio,
       billingMode: savedBillingMode,
       billingExpr: savedBillingExpr,
+      imageResolutionPrices: savedImageResolutionPrices,
     })
     const draftRows = buildModelSnapshots({
       modelPrice,
@@ -85,6 +88,7 @@ export function useModelPricingRows({
       audioCompletionRatio,
       billingMode,
       billingExpr,
+      imageResolutionPrices,
     })
 
     const savedByName = new Map(savedRows.map((row) => [row.name, row]))

@@ -40,6 +40,7 @@ export function useModelPricingPersistence(
     audioCompletionRatio,
     billingMode,
     billingExpr,
+    imageResolutionPrices,
   } = draft
   const persistPricingData = useCallback(
     (data: ModelRatioData, targetNames: string[] = [data.name]) => {
@@ -83,6 +84,10 @@ export function useModelPricingPersistence(
         billingExpr,
         { fallback: {}, silent: true }
       )
+      const imageResolutionMap = safeJsonParse<Record<string, unknown>>(
+        imageResolutionPrices,
+        { fallback: {}, silent: true }
+      )
 
       const setIfPresent = (
         target: Record<string, number>,
@@ -105,6 +110,15 @@ export function useModelPricingPersistence(
         delete audioCompletionMap[name]
         delete billingModeMap[name]
         delete billingExprMap[name]
+        delete imageResolutionMap[name]
+
+        if (data.imageResolutionPricing) {
+          try {
+            imageResolutionMap[name] = JSON.parse(data.imageResolutionPricing)
+          } catch {
+            return
+          }
+        }
 
         if (data.billingMode === 'tiered_expr') {
           const combined = combineBillingExpr(
@@ -158,6 +172,10 @@ export function useModelPricingPersistence(
       onChange(
         'billing_setting.billing_expr',
         JSON.stringify(billingExprMap, null, 2)
+      )
+      onChange(
+        'billing_setting.image_resolution_prices',
+        JSON.stringify(imageResolutionMap, null, 2)
       )
     },
     [

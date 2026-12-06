@@ -91,7 +91,15 @@ export const ModelPricingSheet = forwardRef<
   ModelPricingEditorPanelHandle,
   ModelPricingSheetProps
 >(function ModelPricingSheet(
-  { open, onOpenChange, editData, imageResolutionPrices, onImageResolutionChange, onSave, isSaving },
+  {
+    open,
+    onOpenChange,
+    editData,
+    imageResolutionPrices,
+    onImageResolutionChange,
+    onSave,
+    isSaving,
+  },
   ref
 ) {
   const { t } = useTranslation()
@@ -101,21 +109,23 @@ export const ModelPricingSheet = forwardRef<
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        side='right'
+        side="right"
         className={sideDrawerContentClassName('sm:max-w-2xl')}
       >
-        <SheetHeader className='sr-only'>
+        <SheetHeader className="sr-only">
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>{description}</SheetDescription>
         </SheetHeader>
         <ModelPricingEditorPanel
           ref={ref}
           editData={editData}
-          imageResolutionPrices={imageResolutionPrices}
+          imageResolutionPrices={
+            editData?.imageResolutionPricing ?? imageResolutionPrices
+          }
           onImageResolutionChange={onImageResolutionChange}
           onSave={onSave}
           isSaving={isSaving}
-          className='h-full rounded-none border-0'
+          className="h-full rounded-none border-0"
         />
       </SheetContent>
     </Sheet>
@@ -126,7 +136,14 @@ export const ModelPricingEditorPanel = forwardRef<
   ModelPricingEditorPanelHandle,
   ModelPricingEditorPanelProps
 >(function ModelPricingEditorPanel(
-  { editData, className, onSave, isSaving, imageResolutionPrices, onImageResolutionChange }: ModelPricingEditorPanelProps,
+  {
+    editData,
+    className,
+    onSave,
+    isSaving,
+    imageResolutionPrices,
+    onImageResolutionChange,
+  }: ModelPricingEditorPanelProps,
   ref: React.ForwardedRef<ModelPricingEditorPanelHandle>
 ) {
   const { t } = useTranslation()
@@ -153,7 +170,17 @@ export const ModelPricingEditorPanel = forwardRef<
     previewRows,
     warnings,
     showActions,
-  } = useModelPricingPanel({ editData, className, onSave, isSaving, imageResolutionPrices, onImageResolutionChange }, ref)
+  } = useModelPricingPanel(
+    {
+      editData,
+      className,
+      onSave,
+      isSaving,
+      imageResolutionPrices,
+      onImageResolutionChange,
+    },
+    ref
+  )
   return (
     <div
       className={cn(
@@ -161,10 +188,10 @@ export const ModelPricingEditorPanel = forwardRef<
         className
       )}
     >
-      <div className='border-b p-4'>
-        <div className='flex flex-wrap items-start justify-between gap-3'>
-          <div className='min-w-0'>
-            <h3 className='truncate text-base font-medium'>
+      <div className="border-b p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="truncate text-base font-medium">
               {isEditMode ? t('Edit model pricing') : t('Add model pricing')}
             </h3>
           </div>
@@ -174,11 +201,11 @@ export const ModelPricingEditorPanel = forwardRef<
       <Form {...form}>
         <form
           onSubmit={(event) => event.preventDefault()}
-          className='flex min-h-0 flex-1 flex-col'
-          autoComplete='off'
+          className="flex min-h-0 flex-1 flex-col"
+          autoComplete="off"
         >
-          <div className='min-h-0 flex-1 overflow-y-auto p-4 pb-6'>
-            <div className='grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(220px,260px)]'>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-6">
+            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(220px,260px)]">
               <FieldGroup>
                 <ImageResolutionPricingEditor
                   modelName={watchedValues.name}
@@ -189,10 +216,10 @@ export const ModelPricingEditorPanel = forwardRef<
                   }}
                 />
                 {warnings.length > 0 && (
-                  <Alert variant='destructive'>
-                    <AlertTriangle data-icon='inline-start' />
+                  <Alert variant="destructive">
+                    <AlertTriangle data-icon="inline-start" />
                     <AlertDescription>
-                      <div className='flex flex-col gap-1'>
+                      <div className="flex flex-col gap-1">
                         {warnings.map((warning) => (
                           <span key={warning}>{warning}</span>
                         ))}
@@ -203,7 +230,7 @@ export const ModelPricingEditorPanel = forwardRef<
 
                 <FormField
                   control={form.control}
-                  name='name'
+                  name="name"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>{t('Model name')}</FormLabel>
@@ -227,27 +254,27 @@ export const ModelPricingEditorPanel = forwardRef<
                 <Tabs
                   value={pricingMode}
                   onValueChange={handleModeChange}
-                  className='gap-4'
+                  className="gap-4"
                 >
-                  <TabsList className='grid w-full grid-cols-3'>
-                    <TabsTrigger value='per-token'>
+                  <TabsList className="grid w-full grid-cols-3">
+                    <TabsTrigger value="per-token">
                       {t('Per-token')}
                     </TabsTrigger>
-                    <TabsTrigger value='per-request'>
+                    <TabsTrigger value="per-request">
                       {t('Per-request')}
                     </TabsTrigger>
-                    <TabsTrigger value='tiered_expr'>
+                    <TabsTrigger value="tiered_expr">
                       {t('Expression')}
                     </TabsTrigger>
                   </TabsList>
 
-                  <TabsContent value='per-token' className='pt-0'>
-                    <FieldGroup className='gap-5'>
+                  <TabsContent value="per-token" className="pt-0">
+                    <FieldGroup className="gap-5">
                       <Field>
                         <FieldLabel>{t('Input price')}</FieldLabel>
                         <PriceInput
                           value={promptPrice}
-                          placeholder='3'
+                          placeholder="3"
                           onChange={handlePromptPriceChange}
                         />
                         <FieldDescription>
@@ -255,7 +282,7 @@ export const ModelPricingEditorPanel = forwardRef<
                         </FieldDescription>
                       </Field>
 
-                      <div className='grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(400px,1fr))]'>
+                      <div className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(400px,1fr))]">
                         {laneConfigs.map((lane) => {
                           const disabled =
                             lane.key === 'audioOutput' &&
@@ -283,21 +310,23 @@ export const ModelPricingEditorPanel = forwardRef<
                     </FieldGroup>
                   </TabsContent>
 
-                  <TabsContent value='per-request' className='pt-0'>
-                    <FieldGroup className='gap-5'>
+                  <TabsContent value="per-request" className="pt-0">
+                    <FieldGroup className="gap-5">
                       <FormField
                         control={form.control}
-                        name='price'
+                        name="price"
                         render={({ field }) => (
-                          <FormItem className='contents'>
+                          <FormItem className="contents">
                             <Field>
                               <FieldLabel>{t('Fixed price')}</FieldLabel>
                               <FormControl>
                                 <InputGroup>
-                                  <InputGroupAddon>{currencySymbol}</InputGroupAddon>
+                                  <InputGroupAddon>
+                                    {currencySymbol}
+                                  </InputGroupAddon>
                                   <InputGroupInput
-                                    inputMode='decimal'
-                                    placeholder='0.01'
+                                    inputMode="decimal"
+                                    placeholder="0.01"
                                     {...field}
                                     onChange={(event) => {
                                       const value = event.target.value
@@ -306,7 +335,7 @@ export const ModelPricingEditorPanel = forwardRef<
                                       }
                                     }}
                                   />
-                                  <InputGroupAddon align='inline-end'>
+                                  <InputGroupAddon align="inline-end">
                                     {t('per request')}
                                   </InputGroupAddon>
                                 </InputGroup>
@@ -324,8 +353,8 @@ export const ModelPricingEditorPanel = forwardRef<
                     </FieldGroup>
                   </TabsContent>
 
-                  <TabsContent value='tiered_expr' className='pt-0'>
-                    <FieldGroup className='gap-5'>
+                  <TabsContent value="tiered_expr" className="pt-0">
+                    <FieldGroup className="gap-5">
                       <TieredPricingEditor
                         key={editorReloadToken}
                         modelName={watchedValues.name}
@@ -339,14 +368,14 @@ export const ModelPricingEditorPanel = forwardRef<
                 </Tabs>
               </FieldGroup>
 
-              <aside className='bg-muted/20 sticky top-0 rounded-lg border'>
-                <div className='border-b px-3 py-2'>
-                  <div className='text-sm font-medium'>{t('Preview')}</div>
+              <aside className="bg-muted/20 sticky top-0 rounded-lg border">
+                <div className="border-b px-3 py-2">
+                  <div className="text-sm font-medium">{t('Preview')}</div>
                 </div>
-                <div className='divide-y'>
+                <div className="divide-y">
                   {previewRows.map((row) => (
-                    <div key={row.key} className='grid gap-1 px-3 py-2.5'>
-                      <span className='text-muted-foreground text-xs'>
+                    <div key={row.key} className="grid gap-1 px-3 py-2.5">
+                      <span className="text-muted-foreground text-xs">
                         {row.label}
                       </span>
                       <span
@@ -366,16 +395,16 @@ export const ModelPricingEditorPanel = forwardRef<
             </div>
           </div>
           {showActions && (
-            <div className='bg-background/95 supports-[backdrop-filter]:bg-background/80 shrink-0 border-t p-3 backdrop-blur'>
-              <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
+            <div className="bg-background/95 supports-[backdrop-filter]:bg-background/80 shrink-0 border-t p-3 backdrop-blur">
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                 {onSave && (
                   <Button
-                    type='button'
+                    type="button"
                     onClick={onSave}
                     disabled={isSaving}
-                    className='w-full sm:w-auto'
+                    className="w-full sm:w-auto"
                   >
-                    <Save data-icon='inline-start' />
+                    <Save data-icon="inline-start" />
                     {isSaving ? t('Saving...') : t('Save model prices')}
                   </Button>
                 )}

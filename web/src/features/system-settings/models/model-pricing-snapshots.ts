@@ -32,6 +32,7 @@ export type ModelPricingSnapshotInput = {
   audioCompletionRatio: string
   billingMode: string
   billingExpr: string
+  imageResolutionPrices: string
 }
 
 export type ModelPricingSnapshot = {
@@ -47,6 +48,7 @@ export type ModelPricingSnapshot = {
   billingMode?: string
   billingExpr?: string
   requestRuleExpr?: string
+  imageResolutionPricing?: string
   hasConflict: boolean
 }
 
@@ -114,7 +116,9 @@ export const getPriceSummary = (
     return getExpressionSummary(row, t)
   }
   if (row.billingMode === 'per-request') {
-    return row.price ? `${symbol}${row.price} / ${t('request')}` : t('Unset price')
+    return row.price
+      ? `${symbol}${row.price} / ${t('request')}`
+      : t('Unset price')
   }
 
   const inputPrice = ratioToPrice(row.ratio)
@@ -176,6 +180,7 @@ export const buildModelSnapshots = ({
   audioCompletionRatio,
   billingMode,
   billingExpr,
+  imageResolutionPrices,
 }: ModelPricingSnapshotInput): ModelPricingSnapshot[] => {
   const priceMap = safeJsonParse<Record<string, number>>(modelPrice, {
     fallback: {},
@@ -218,6 +223,11 @@ export const buildModelSnapshots = ({
     context: 'billing expression',
   })
 
+  const imageResolutionMap = safeJsonParse<Record<string, unknown>>(
+    imageResolutionPrices,
+    { fallback: {}, context: 'image resolution prices' }
+  )
+
   const modelNames = new Set([
     ...Object.keys(priceMap),
     ...Object.keys(ratioMap),
@@ -229,6 +239,7 @@ export const buildModelSnapshots = ({
     ...Object.keys(audioCompletionMap),
     ...Object.keys(billingModeMap),
     ...Object.keys(billingExprMap),
+    ...Object.keys(imageResolutionMap),
   ])
 
   return [...modelNames].map((name) => {
@@ -251,6 +262,9 @@ export const buildModelSnapshots = ({
         billingMode: 'tiered_expr',
         billingExpr: pureExpr,
         requestRuleExpr,
+        imageResolutionPricing: imageResolutionMap[name]
+          ? JSON.stringify(imageResolutionMap[name])
+          : undefined,
         price,
         ratio,
         cacheRatio: cache,
@@ -274,6 +288,9 @@ export const buildModelSnapshots = ({
       audioRatio: audio,
       audioCompletionRatio: audioCompletion,
       billingMode: price !== '' ? 'per-request' : 'per-token',
+      imageResolutionPricing: imageResolutionMap[name]
+        ? JSON.stringify(imageResolutionMap[name])
+        : undefined,
       hasConflict:
         price !== '' &&
         (ratio !== '' ||
@@ -301,5 +318,6 @@ export const getSnapshotSignature = (snapshot?: ModelPricingSnapshot) => {
     billingMode: snapshot.billingMode || 'per-token',
     billingExpr: snapshot.billingExpr || '',
     requestRuleExpr: snapshot.requestRuleExpr || '',
+    imageResolutionPricing: snapshot.imageResolutionPricing || '',
   })
 }

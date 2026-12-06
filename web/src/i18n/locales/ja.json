@@ -3988,7 +3988,7 @@
     "Reroll": "やり直し",
     "Research, analysis, scientific reasoning": "リサーチ・分析・科学的推論",
     "Resend ({{seconds}}s)": "再送信 ({{seconds}}秒)",
-    "Reservation uses the highest listed or fallback price multiplied by the requested count. Final billing uses the sizes returned by the model.": "Reservation uses the highest listed or fallback price multiplied by the requested count. Final billing uses the sizes returned by the model.",
+    "Reservation uses the highest listed or fallback price multiplied by the requested count. Final billing uses the sizes returned by the model.": "予約額は、登録価格またはフォールバック価格の最高値にリクエスト枚数を掛けて計算します。最終請求にはモデルが返したサイズを使用します。",
     "Reserved amount: {{total}} for {{count}} images": "Reserved amount: {{total}} for {{count}} images",
     "Reserved for viewing complete channel keys after secure verification.": "安全な検証後に完全なチャンネルキーを表示するために予約されています。",
     "Reset": "リセット",

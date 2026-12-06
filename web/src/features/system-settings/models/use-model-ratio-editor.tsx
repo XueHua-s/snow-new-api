@@ -63,6 +63,7 @@ export function useModelRatioEditor(
     savedAudioCompletionRatio,
     savedBillingMode,
     savedBillingExpr,
+    savedImageResolutionPrices,
     modelPrice,
     modelRatio,
     cacheRatio,
@@ -73,6 +74,7 @@ export function useModelRatioEditor(
     audioCompletionRatio,
     billingMode,
     billingExpr,
+    imageResolutionPrices,
     candidateModelNames,
     candidateModelsLoading,
     filterMode = 'all',
@@ -145,6 +147,7 @@ export function useModelRatioEditor(
     audioCompletionRatio,
     billingMode,
     billingExpr,
+    imageResolutionPrices,
   }
   const { models } = useModelPricingRows({
     saved: {
@@ -158,6 +161,7 @@ export function useModelRatioEditor(
       audioCompletionRatio: savedAudioCompletionRatio,
       billingMode: savedBillingMode,
       billingExpr: savedBillingExpr,
+      imageResolutionPrices: savedImageResolutionPrices,
     },
     draft: draftPricing,
     filterMode,
@@ -207,6 +211,7 @@ export function useModelRatioEditor(
         billingMode: editBillingMode,
         billingExpr: editableModel.billingExpr,
         requestRuleExpr: editableModel.requestRuleExpr,
+        imageResolutionPricing: editableModel.imageResolutionPricing,
       })
       setEditorOpen(true)
       if (isMobile) setSheetOpen(true)
@@ -278,6 +283,11 @@ export function useModelRatioEditor(
         { fallback: {}, silent: true }
       )
 
+      const imageResolutionMap = safeJsonParse<Record<string, unknown>>(
+        imageResolutionPrices,
+        { fallback: {}, silent: true }
+      )
+
       delete priceMap[name]
       delete ratioMap[name]
       delete cacheMap[name]
@@ -288,6 +298,7 @@ export function useModelRatioEditor(
       delete audioCompletionMap[name]
       delete billingModeMap[name]
       delete billingExprMap[name]
+      delete imageResolutionMap[name]
 
       onChange('ModelPrice', JSON.stringify(priceMap, null, 2))
       onChange('ModelRatio', JSON.stringify(ratioMap, null, 2))
@@ -308,6 +319,10 @@ export function useModelRatioEditor(
         'billing_setting.billing_expr',
         JSON.stringify(billingExprMap, null, 2)
       )
+      onChange(
+        'billing_setting.image_resolution_prices',
+        JSON.stringify(imageResolutionMap, null, 2)
+      )
 
       if (editData?.name === name) {
         setEditData(null)
@@ -326,6 +341,7 @@ export function useModelRatioEditor(
       audioCompletionRatio,
       billingMode,
       billingExpr,
+      imageResolutionPrices,
       onChange,
       editData,
     ]

@@ -47,13 +47,15 @@ import type {
   ModelPricingEditorPanelProps,
   ModelPricingEditorPanelHandle,
 } from './model-pricing-sheet'
-import {
-  formatPricingNumber,
-  useAdminCurrencySymbol,
-} from './pricing-format'
+import { formatPricingNumber, useAdminCurrencySymbol } from './pricing-format'
 
 export function useModelPricingPanel(
-  { editData, onSave, imageResolutionPrices, onImageResolutionChange }: ModelPricingEditorPanelProps,
+  {
+    editData,
+    onSave,
+    imageResolutionPrices,
+    onImageResolutionChange,
+  }: ModelPricingEditorPanelProps,
   ref: React.ForwardedRef<ModelPricingEditorPanelHandle>
 ) {
   const { t } = useTranslation()
@@ -69,8 +71,13 @@ export function useModelPricingPanel(
   const [billingExpr, setBillingExpr] = useState('')
   const [requestRuleExpr, setRequestRuleExpr] = useState('')
   const [editorReloadToken, setEditorReloadToken] = useState(0)
-  const [imagePricingDraft, setImagePricingDraft] = useState(imageResolutionPrices ?? '')
-  useEffect(() => setImagePricingDraft(imageResolutionPrices ?? ''), [imageResolutionPrices, editData?.name])
+  const [imagePricingDraft, setImagePricingDraft] = useState(
+    imageResolutionPrices ?? ''
+  )
+  useEffect(
+    () => setImagePricingDraft(imageResolutionPrices ?? ''),
+    [imageResolutionPrices, editData?.name]
+  )
   void onImageResolutionChange
 
   const isEditMode = !!editData
@@ -358,6 +365,7 @@ export function useModelPricingPanel(
     (values: ModelPricingFormValues) => {
       const data: ModelRatioData = {
         name: values.name.trim(),
+        imageResolutionPricing: imagePricingDraft.trim() || undefined,
         billingMode: pricingMode,
         price: values.price || '',
         ratio: values.ratio || '',
@@ -376,7 +384,7 @@ export function useModelPricingPanel(
 
       return data
     },
-    [billingExpr, pricingMode, requestRuleExpr]
+    [billingExpr, pricingMode, requestRuleExpr, imagePricingDraft]
   )
 
   useImperativeHandle(
