@@ -126,6 +126,9 @@ func parseImageResolutionPrices(value string) (map[string]*ImageResolutionPrice,
 			}
 		}
 		if tiersRaw, ok := fields["tiers"]; ok {
+			if common.GetJsonType(tiersRaw) != "array" {
+				return nil, fmt.Errorf("tiers for %q must be an array", model)
+			}
 			var rawTiers []common.RawMessage
 			if err := common.Unmarshal(tiersRaw, &rawTiers); err != nil {
 				return nil, fmt.Errorf("tiers for %q must be an array", model)
