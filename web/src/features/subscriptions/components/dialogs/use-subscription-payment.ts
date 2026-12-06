@@ -1,3 +1,21 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -11,25 +29,32 @@ import {
 } from '../../api'
 import type { PlanRecord } from '../../types'
 
+export interface SubscriptionEpayMethod {
+  type: string
+  name?: string
+}
+
 interface SubscriptionPaymentProps {
-  plan: PlanRecord['plan']
-  epayMethods?: { type: string; name?: string }[]
+  open: boolean
+  plan: PlanRecord | null
+  epayMethods?: SubscriptionEpayMethod[]
   onOpenChange: (open: boolean) => void
   onPurchaseSuccess?: () => void | Promise<void>
 }
 
 export function useSubscriptionPayment(props: SubscriptionPaymentProps) {
   const { t } = useTranslation()
+  const plan = props.plan?.plan
   const [paying, setPaying] = useState(false)
   const [selectedEpayMethod, setSelectedEpayMethod] = useState('')
 
   useEffect(() => {
-    if (props.epayMethods?.length) {
+    if (props.open && props.epayMethods?.length) {
       setSelectedEpayMethod(props.epayMethods[0].type)
-    } else {
+    } else if (!props.open) {
       setSelectedEpayMethod('')
     }
-  }, [props.epayMethods])
+  }, [props.open, props.epayMethods])
 
   const reportFailure = (message?: string) => {
     toast.error(
@@ -38,9 +63,11 @@ export function useSubscriptionPayment(props: SubscriptionPaymentProps) {
   }
 
   const handlePayStripe = async () => {
+    if (!plan) return
+
     setPaying(true)
     try {
-      const res = await paySubscriptionStripe({ plan_id: props.plan.id })
+      const res = await paySubscriptionStripe({ plan_id: plan.id })
       if (res.message === 'success' && res.data?.pay_link) {
         window.open(res.data.pay_link, '_blank')
         toast.success(t('Payment page opened'))
@@ -56,9 +83,11 @@ export function useSubscriptionPayment(props: SubscriptionPaymentProps) {
   }
 
   const handlePayCreem = async () => {
+    if (!plan) return
+
     setPaying(true)
     try {
-      const res = await paySubscriptionCreem({ plan_id: props.plan.id })
+      const res = await paySubscriptionCreem({ plan_id: plan.id })
       if (res.message === 'success' && res.data?.checkout_url) {
         window.open(res.data.checkout_url, '_blank')
         toast.success(t('Payment page opened'))
@@ -73,11 +102,14 @@ export function useSubscriptionPayment(props: SubscriptionPaymentProps) {
     }
   }
 
-  // In-tab redirect (not window.open): after await, popup permission may be lost.
+  // In-tab redirect (not window.open) — user-gesture context is lost
+  // across the await, so a popup would be blocked. Same as the wallet hook.
   const handlePayWaffoPancake = async () => {
+    if (!plan) return
+
     setPaying(true)
     try {
-      const res = await paySubscriptionWaffoPancake({ plan_id: props.plan.id })
+      const res = await paySubscriptionWaffoPancake({ plan_id: plan.id })
       if (res.message === 'success' && res.data?.checkout_url) {
         toast.success(t('Redirecting to payment page...'))
         window.location.href = res.data.checkout_url
@@ -92,6 +124,8 @@ export function useSubscriptionPayment(props: SubscriptionPaymentProps) {
   }
 
   const handlePayEpay = async () => {
+    if (!plan) return
+
     if (!selectedEpayMethod) {
       toast.error(t('Please select a payment method'))
       return
@@ -100,7 +134,7 @@ export function useSubscriptionPayment(props: SubscriptionPaymentProps) {
     setPaying(true)
     try {
       const res = await paySubscriptionEpay({
-        plan_id: props.plan.id,
+        plan_id: plan.id,
         payment_method: selectedEpayMethod,
       })
       if (res.message === 'success' && res.url) {
@@ -136,14 +170,16 @@ export function useSubscriptionPayment(props: SubscriptionPaymentProps) {
   }
 
   const handlePayBalance = async () => {
-    if (props.plan.allow_balance_pay === false) {
+    if (!plan) return
+
+    if (plan.allow_balance_pay === false) {
       toast.error(t('This plan does not allow balance redemption'))
       return
     }
 
     setPaying(true)
     try {
-      const res = await paySubscriptionBalance({ plan_id: props.plan.id })
+      const res = await paySubscriptionBalance({ plan_id: plan.id })
       if (res.success) {
         toast.success(t('Subscription purchased successfully'))
         void props.onPurchaseSuccess?.()

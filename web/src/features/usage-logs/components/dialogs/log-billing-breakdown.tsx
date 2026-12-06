@@ -17,10 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import { useTranslation } from 'react-i18next'
+
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 import { formatLogQuota } from '@/lib/format'
-import { TokenBreakdown } from './log-token-breakdown'
-export { TokenBreakdown } from './log-token-breakdown'
 
 import type { UsageLog } from '../../data/schema'
 import { getTieredBillingSummary, hasAnyCacheTokens } from '../../lib/format'
@@ -33,6 +33,8 @@ function formatRatio(ratio: number | undefined): string {
   if (ratio == null) return '-'
   return ratio.toFixed(4)
 }
+
+export { TokenBreakdown } from './log-token-breakdown'
 
 export function BillingBreakdown(props: {
   log: UsageLog

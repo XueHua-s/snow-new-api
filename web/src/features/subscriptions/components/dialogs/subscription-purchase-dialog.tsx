@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Crown, CalendarClock, Package } from 'lucide-react'
-
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
@@ -34,21 +33,19 @@ import {
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { useSystemConfig } from '@/hooks/use-system-config'
-import { formatQuota } from '@/lib/format'
 import {
   formatLocalCurrencyAmount,
   formatQuotaWithCurrency,
 } from '@/lib/currency'
+import { formatQuota } from '@/lib/format'
 import { DEFAULT_CURRENCY_CONFIG } from '@/stores/system-config-store'
 
 import { formatDuration, formatResetPeriod } from '../../lib/format'
-import { useSubscriptionPayment } from './use-subscription-payment'
 import type { PlanRecord } from '../../types'
-
-interface PaymentMethod {
-  type: string
-  name?: string
-}
+import {
+  useSubscriptionPayment,
+  type SubscriptionEpayMethod,
+} from './use-subscription-payment'
 
 interface Props {
   open: boolean
@@ -58,7 +55,7 @@ interface Props {
   enableCreem?: boolean
   enableWaffoPancake?: boolean
   enableOnlineTopUp?: boolean
-  epayMethods?: PaymentMethod[]
+  epayMethods?: SubscriptionEpayMethod[]
   purchaseLimit?: number
   purchaseCount?: number
   userQuota?: number
@@ -69,9 +66,18 @@ export function SubscriptionPurchaseDialog(props: Props) {
   const { t } = useTranslation()
   const { currency } = useSystemConfig()
 
+  const {
+    paying,
+    selectedEpayMethod,
+    setSelectedEpayMethod,
+    handlePayStripe,
+    handlePayCreem,
+    handlePayWaffoPancake,
+    handlePayEpay,
+    handlePayBalance,
+  } = useSubscriptionPayment(props)
   const plan = props.plan?.plan
   if (!plan) return null
-  const { paying, selectedEpayMethod, setSelectedEpayMethod, handlePayStripe, handlePayCreem, handlePayWaffoPancake, handlePayEpay, handlePayBalance } = useSubscriptionPayment({ plan, epayMethods: props.epayMethods, onOpenChange: props.onOpenChange, onPurchaseSuccess: props.onPurchaseSuccess })
 
   const hasStripe = props.enableStripe && !!plan.stripe_price_id
   const hasCreem = props.enableCreem && !!plan.creem_product_id
@@ -150,7 +156,9 @@ export function SubscriptionPurchaseDialog(props: Props) {
             </span>
             <span className='flex items-center gap-1 text-sm'>
               <Package className='h-3.5 w-3.5' />
-              {totalAmount > 0 ? formatQuotaWithCurrency(totalAmount) : t('Unlimited')}
+              {totalAmount > 0
+                ? formatQuotaWithCurrency(totalAmount)
+                : t('Unlimited')}
             </span>
           </div>
           {plan.upgrade_group && (

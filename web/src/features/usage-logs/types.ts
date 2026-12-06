@@ -20,8 +20,14 @@ For commercial licensing, please contact support@quantumnous.com
  * Type definitions for usage logs
  */
 import type { UsageLog } from './data/schema'
+
 export { USAGE_BILLING_PATH } from './log-other-data'
-export type { ChannelAffinityInfo, LogOtherData, ToolSurchargeItem, UsageBillingPath } from './log-other-data'
+export type {
+  ChannelAffinityInfo,
+  LogOtherData,
+  ToolSurchargeItem,
+  UsageBillingPath,
+} from './log-other-data'
 // ============================================================================
 // Log Category Types
 // ============================================================================

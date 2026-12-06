@@ -21,22 +21,27 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 
-import {
-  useSystemOptions,
-} from '@/features/system-settings/hooks/use-system-options'
+import { useSystemOptions } from '@/features/system-settings/hooks/use-system-options'
 import { useUpdateOption } from '@/features/system-settings/hooks/use-update-option'
+import type { ModelSettings } from '@/features/system-settings/types'
 
 import { getModel, getVendors } from '../../api'
 import { ENDPOINT_TEMPLATES } from '../../constants'
-import { getModelMutateDefaults, extendedModelFormSchema, type ExtendedModelFormValues } from './model-mutate-form-config'
 import { modelsQueryKeys, vendorsQueryKeys, parseModelTags } from '../../lib'
 import type { Model } from '../../types'
+import {
+  getModelMutateDefaults,
+  extendedModelFormSchema,
+  type ExtendedModelFormValues,
+} from './model-mutate-form-config'
 import {
   type PricingMode,
   type PricingSubMode,
   readPricingConfig,
 } from './model-mutate-pricing'
 import { useModelPricingSubmit } from './use-model-pricing-submit'
+
+export type { ExtendedModelFormValues } from './model-mutate-form-config'
 
 export type ModelMutateDrawerProps = {
   open: boolean
