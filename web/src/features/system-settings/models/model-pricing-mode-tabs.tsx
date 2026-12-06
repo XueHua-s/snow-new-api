@@ -24,7 +24,27 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { hasValue, laneConfigs, numericDraftRegex } from "./model-pricing-core";
 import { PriceInput, PriceLane } from "./model-pricing-inputs";
 import { TieredPricingEditor } from "./tiered-pricing-editor";
-export function PricingModeTabs(props: any) {
+import type { useModelPricingPanel } from "./use-model-pricing-panel";
+
+type PanelState = ReturnType<typeof useModelPricingPanel>;
+type PricingModeTabsProps = Pick<
+  PanelState,
+  | "pricingMode"
+  | "handleModeChange"
+  | "promptPrice"
+  | "handlePromptPriceChange"
+  | "lanePrices"
+  | "laneEnabled"
+  | "handleLaneToggle"
+  | "handleLanePriceChange"
+  | "billingExpr"
+  | "requestRuleExpr"
+  | "setBillingExpr"
+  | "setRequestRuleExpr"
+  | "editorReloadToken"
+  | "form"
+> & { modelName: string; currencySymbol: string };
+export function PricingModeTabs(props: PricingModeTabsProps) {
   const { t } = useTranslation();
   const {
     pricingMode,
