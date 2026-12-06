@@ -63,7 +63,7 @@ export function ImageResolutionPricingEditor({ draft, onChange }: Props) {
         </div>
         <div className='flex shrink-0 items-center gap-2'>
           <Label htmlFor={`${id}-enabled`} className='text-xs'>
-            {enabled ? t('On') : t('Off')}
+            {enabled ? t('Enabled') : t('Disabled')}
           </Label>
           <Switch
             id={`${id}-enabled`}
