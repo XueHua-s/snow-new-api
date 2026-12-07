@@ -65,6 +65,7 @@ func TestImageResolutionBillingHTTP(t *testing.T) {
 	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":2}`))
 	require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(`{"billing-integration-image":0.0625}`))
 
+	t.Run("auto size bills actual output resolution", testImageResolutionAutoSize)
 	t.Run("actual dimensions mixed fallback and snapshot", testImageResolutionActualSettlement)
 	t.Run("Sub2API settles exact image dimensions", testImageResolutionSub2API)
 	t.Run("insufficient funds stop before upstream", testImageResolutionInsufficientQuota)
@@ -239,9 +240,9 @@ func testImageResolutionSub2API(t *testing.T) {
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	assert.Equal(t, raw, response.Body.String())
 	entry := f.assertCharge(t, channel, imageWalletQuota, imageTokenQuota, 25)
-	assert.Equal(t, service.ImageResolutionSettlement{
+	assert.Equal(t, imageSettlementLog{
 		RequestedCount: 1,
 		ActualCount:    1,
-		Images:         []service.ImageResolutionImage{{Width: 16, Height: 8, UnitPrice: .125}},
+		Images:         []imageChargeLog{{Width: 16, Height: 8, UnitPrice: .125}},
 	}, requireImageSettlement(t, entry))
 }

@@ -41,7 +41,7 @@ func OpenaiImageHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.
 	}
 
 	if info != nil && info.ImageResolutionPrice != nil {
-		result, inspectErr := inspectImageResolutionBody(responseBody, info)
+		images, inspectErr := inspectImageResolutionBody(responseBody)
 		if inspectErr != nil {
 			return nil, types.NewOpenAIError(inspectErr, types.ErrorCodeBadResponseBody, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
 		}
@@ -49,7 +49,7 @@ func OpenaiImageHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.
 		if upstreamID := resp.Header.Get(common.RequestIdKey); upstreamID != "" {
 			c.Set(common.UpstreamRequestIdKey, upstreamID)
 		}
-		if settleErr := service.SettleImageResolutionBilling(c, info, result); settleErr != nil {
+		if settleErr := service.SettleImageResolutionBilling(c, info, images); settleErr != nil {
 			return nil, settleErr
 		}
 		service.IOCopyBytesGracefully(c, resp, responseBody)

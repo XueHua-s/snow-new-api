@@ -14,18 +14,24 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ImageResolutionImage is the non-sensitive billing summary for one generated image.
-type ImageResolutionImage struct {
+// GeneratedImageDimensions contains only the observed dimensions and whether the
+// upstream provided just a URL. Zero dimensions indicate that no size was read.
+type GeneratedImageDimensions struct {
+	Width, Height int
+	URLOnly       bool
+}
+
+type imageResolutionCharge struct {
 	Width          int     `json:"width,omitempty"`
 	Height         int     `json:"height,omitempty"`
 	UnitPrice      float64 `json:"unit_price"`
 	FallbackReason string  `json:"fallback_reason,omitempty"`
 }
 
-type ImageResolutionSettlement struct {
-	RequestedCount int                    `json:"requested_count"`
-	ActualCount    int                    `json:"actual_count"`
-	Images         []ImageResolutionImage `json:"images,omitempty"`
+type imageResolutionSettlement struct {
+	RequestedCount int                     `json:"requested_count"`
+	ActualCount    int                     `json:"actual_count"`
+	Images         []imageResolutionCharge `json:"images,omitempty"`
 }
 
 // ReserveImageResolutionQuota secures the total quota for the current quote or actual output.
@@ -48,19 +54,34 @@ func ReserveImageResolutionQuota(c *gin.Context, info *relaycommon.RelayInfo, qu
 
 // SettleImageResolutionBilling settles the frozen image-resolution reservation and
 // writes the normal consume log. It intentionally records no response URLs or data.
-func SettleImageResolutionBilling(c *gin.Context, info *relaycommon.RelayInfo, result ImageResolutionSettlement) *types.NewAPIError {
+func SettleImageResolutionBilling(c *gin.Context, info *relaycommon.RelayInfo, images []GeneratedImageDimensions) *types.NewAPIError {
 	if info == nil || info.ImageResolutionPrice == nil {
 		return nil
 	}
-	if result.ActualCount != len(result.Images) || result.ActualCount > dto.MaxImageN || result.RequestedCount != info.ImageResolutionRequested || result.RequestedCount < 1 || result.RequestedCount > dto.MaxImageN {
+	if len(images) > dto.MaxImageN || info.ImageResolutionRequested < 1 || info.ImageResolutionRequested > dto.MaxImageN {
 		return types.NewErrorWithStatusCode(fmt.Errorf("invalid image resolution count"), types.ErrorCodeBadResponseBody, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
 	}
+	result := imageResolutionSettlement{
+		RequestedCount: info.ImageResolutionRequested,
+		ActualCount:    len(images),
+		Images:         make([]imageResolutionCharge, 0, len(images)),
+	}
 	var total float64
-	for _, item := range result.Images {
-		if !finiteNonNegative(item.UnitPrice) {
-			return types.NewErrorWithStatusCode(fmt.Errorf("invalid image resolution price"), types.ErrorCodeBadResponseBody, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
+	for _, image := range images {
+		price, matched := info.ImageResolutionPrice.Price(image.Width, image.Height)
+		charge := imageResolutionCharge{Width: image.Width, Height: image.Height, UnitPrice: price}
+		if !matched {
+			switch {
+			case image.URLOnly:
+				charge.FallbackReason = "url_only"
+			case image.Width == 0 || image.Height == 0:
+				charge.FallbackReason = "unreadable_dimensions"
+			default:
+				charge.FallbackReason = "unpriced_resolution"
+			}
 		}
-		total += item.UnitPrice
+		result.Images = append(result.Images, charge)
+		total += price
 	}
 	ratio := info.PriceData.GroupRatioInfo.GroupRatio
 	if !finiteNonNegative(ratio) || !finiteNonNegative(info.ImageResolutionQuotaUnit) {

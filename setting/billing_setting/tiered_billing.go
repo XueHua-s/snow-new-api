@@ -26,7 +26,7 @@ type BillingSetting struct {
 var billingSetting = BillingSetting{
 	BillingMode:           make(map[string]string),
 	BillingExpr:           make(map[string]string),
-	ImageResolutionPrices: make(map[string]ImageResolutionPrice),
+	ImageResolutionPrices: make(ImageResolutionPricesConfig),
 }
 
 func init() {

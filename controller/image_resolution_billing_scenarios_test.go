@@ -11,7 +11,6 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/types"
-	"github.com/QuantumNous/new-api/service"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -23,18 +22,19 @@ func testImageResolutionActualSettlement(t *testing.T) {
 	const imageURL = "https://images.invalid/private-image?signature=secret"
 	wide := imageBillingPNG(t, 16, 8)
 	tall := imageBillingPNG(t, 8, 16)
-	raw := fmt.Sprintf("{\n  \"data\": [{\"b64_json\":%q},{\"b64_json\":%q},{\"url\":%q}], \"extra\":true\n}\n", wide, tall, imageURL)
+	untiered := imageBillingPNG(t, 13, 11)
+	raw := fmt.Sprintf("{\n  \"data\": [{\"b64_json\":%q},{\"b64_json\":%q},{\"url\":%q},{\"b64_json\":%q}], \"extra\":true\n}\n", wide, tall, imageURL, untiered)
 	priceUpdates := make(chan *httptest.ResponseRecorder, 1)
 	secretFixture := "synthetic-token-not-a-credential"
 	override := common.GetPointer(`{"operations":[{"path":"prompt","mode":"set","value":"https://images.invalid/path?token=` + secretFixture + `"}]}`)
 	upstream := f.addUpstream(t, 0, override, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, imageBillingPath, r.URL.Path)
-		assertImageUpstreamReservation(t, f, r, 3, 300)
+		assertImageUpstreamReservation(t, f, r, 4, 400)
 		priceUpdates <- f.savePrices(newPrices)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprint(w, raw)
 	})
-	response := f.generate(3)
+	response := f.generate(4)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	assert.Equal(t, raw, response.Body.String())
 	select {
@@ -43,18 +43,20 @@ func testImageResolutionActualSettlement(t *testing.T) {
 	default:
 		t.Fatal("upstream did not update image prices")
 	}
-	entry := f.assertCharge(t, upstream, imageWalletQuota, imageTokenQuota, 150)
+	entry := f.assertCharge(t, upstream, imageWalletQuota, imageTokenQuota, 200)
 	assert.NotContains(t, entry.Other, imageURL)
 	assert.NotContains(t, entry.Other, secretFixture)
 	assert.NotContains(t, entry.Other, "\"po\"")
 	assert.NotContains(t, entry.Other, wide)
 	assert.NotContains(t, entry.Other, tall)
-	assert.Equal(t, service.ImageResolutionSettlement{
-		RequestedCount: 3, ActualCount: 3,
-		Images: []service.ImageResolutionImage{
+	assert.NotContains(t, entry.Other, untiered)
+	assert.Equal(t, imageSettlementLog{
+		RequestedCount: 4, ActualCount: 4,
+		Images: []imageChargeLog{
 			{Width: 16, Height: 8, UnitPrice: .125},
 			{Width: 8, Height: 16, UnitPrice: .375},
 			{UnitPrice: .25, FallbackReason: "url_only"},
+			{Width: 13, Height: 11, UnitPrice: .25, FallbackReason: "unpriced_resolution"},
 		},
 	}, requireImageSettlement(t, entry))
 }
@@ -63,7 +65,8 @@ func testImageResolutionConcurrentReservation(t *testing.T) {
 	f := setupImageBillingHTTP(t)
 	requireImagePriceSave(t, f.savePrices(imagePrices), imagePrices)
 	require.NoError(t, model.DB.Model(f.user).Update("quota", 100).Error)
-	require.NoError(t, model.DB.Model(f.token).Update("remain_quota", 100).Error)
+	// Leave one unit during the reservation so both requests can authenticate.
+	require.NoError(t, model.DB.Model(f.token).Update("remain_quota", 101).Error)
 	var calls atomic.Int32
 	channel := f.addUpstream(t, 0, nil, func(w http.ResponseWriter, _ *http.Request) {
 		calls.Add(1)
@@ -99,7 +102,7 @@ func testImageResolutionConcurrentReservation(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 50, user.Quota)
 	assert.Equal(t, 50, user.UsedQuota)
-	assert.Equal(t, 50, token.RemainQuota)
+	assert.Equal(t, 51, token.RemainQuota)
 	assert.Equal(t, 50, token.UsedQuota)
 	require.NoError(t, model.DB.First(channel, channel.Id).Error)
 	assert.EqualValues(t, 50, channel.UsedQuota)
@@ -149,7 +152,7 @@ func testImageResolutionEmptyResult(t *testing.T) {
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	assert.Equal(t, raw, response.Body.String())
 	entry := f.assertCharge(t, channel, imageWalletQuota, imageTokenQuota, 0)
-	assert.Equal(t, service.ImageResolutionSettlement{RequestedCount: 2}, requireImageSettlement(t, entry))
+	assert.Equal(t, imageSettlementLog{RequestedCount: 2}, requireImageSettlement(t, entry))
 }
 
 func testImageResolutionOverreturn(t *testing.T) {
@@ -165,9 +168,9 @@ func testImageResolutionOverreturn(t *testing.T) {
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	assert.Equal(t, raw, response.Body.String())
 	entry := f.assertCharge(t, channel, imageWalletQuota, imageTokenQuota, 150)
-	assert.Equal(t, service.ImageResolutionSettlement{
+	assert.Equal(t, imageSettlementLog{
 		RequestedCount: 1, ActualCount: 3,
-		Images: []service.ImageResolutionImage{
+		Images: []imageChargeLog{
 			{UnitPrice: .25, FallbackReason: "url_only"},
 			{UnitPrice: .25, FallbackReason: "url_only"},
 			{UnitPrice: .25, FallbackReason: "url_only"},
@@ -232,7 +235,7 @@ func testImageResolutionRetry(t *testing.T) {
 	entry := f.assertCharge(t, retried, imageWalletQuota, imageTokenQuota, 100)
 	settlement := requireImageSettlement(t, entry)
 	assert.Equal(t, 2, settlement.RequestedCount)
-	assert.Equal(t, []service.ImageResolutionImage{
+	assert.Equal(t, []imageChargeLog{
 		{UnitPrice: .25, FallbackReason: "unreadable_dimensions"},
 		{UnitPrice: .25, FallbackReason: "url_only"},
 	}, settlement.Images)
@@ -269,12 +272,26 @@ func assertImageUpstreamReservation(t *testing.T, f *imageBillingHTTPFixture, r 
 	}
 }
 
-func requireImageSettlement(t *testing.T, entry model.Log) service.ImageResolutionSettlement {
+// Decode the public log payload independently of its service implementation.
+type imageSettlementLog struct {
+	RequestedCount int              `json:"requested_count"`
+	ActualCount    int              `json:"actual_count"`
+	Images         []imageChargeLog `json:"images"`
+}
+
+type imageChargeLog struct {
+	Width          int     `json:"width"`
+	Height         int     `json:"height"`
+	UnitPrice      float64 `json:"unit_price"`
+	FallbackReason string  `json:"fallback_reason"`
+}
+
+func requireImageSettlement(t *testing.T, entry model.Log) imageSettlementLog {
 	t.Helper()
 	var other struct {
-		Mode       string                            `json:"billing_mode"`
-		GroupRatio float64                           `json:"group_ratio"`
-		Settlement service.ImageResolutionSettlement `json:"image_resolution"`
+		Mode       string             `json:"billing_mode"`
+		GroupRatio float64            `json:"group_ratio"`
+		Settlement imageSettlementLog `json:"image_resolution"`
 	}
 	require.NoError(t, common.UnmarshalJsonStr(entry.Other, &other))
 	assert.Equal(t, "image_resolution", other.Mode)

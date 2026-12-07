@@ -11,7 +11,6 @@ import (
 	"io"
 	"strings"
 
-	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/tidwall/gjson"
@@ -20,29 +19,29 @@ import (
 
 const maxImageInspectionBytes = 8 << 20
 
-func inspectImageResolutionBody(body []byte, info *relaycommon.RelayInfo) (service.ImageResolutionSettlement, error) {
-	result := service.ImageResolutionSettlement{RequestedCount: info.ImageResolutionRequested}
+func inspectImageResolutionBody(body []byte) ([]service.GeneratedImageDimensions, error) {
+	var images []service.GeneratedImageDimensions
 	if !gjson.ValidBytes(body) {
-		return result, errors.New("invalid image response JSON")
+		return nil, errors.New("invalid image response JSON")
 	}
 	data, responseError, err := readImageResponseFields(gjson.ParseBytes(body), "data", "error")
 	if err != nil {
-		return result, err
+		return nil, err
 	}
 	if responseError.Type != gjson.Null {
-		return result, errors.New("invalid image response envelope")
+		return nil, errors.New("invalid image response envelope")
 	}
 	switch {
 	case data.Type == gjson.Null:
-		return result, nil
+		return nil, nil
 	case data.IsArray(), data.IsObject():
 	default:
-		return result, errors.New("image data must be an object or array")
+		return nil, errors.New("image data must be an object or array")
 	}
 
 	var entryErr error
 	inspect := func(entry gjson.Result) bool {
-		if len(result.Images) == dto.MaxImageN {
+		if len(images) == dto.MaxImageN {
 			entryErr = fmt.Errorf("image response contains more than %d images", dto.MaxImageN)
 			return false
 		}
@@ -55,25 +54,17 @@ func inspectImageResolutionBody(body []byte, info *relaycommon.RelayInfo) (servi
 			entryErr = errors.New("invalid image data entry")
 			return false
 		}
-		item := service.ImageResolutionImage{}
+		item := service.GeneratedImageDimensions{}
 		switch {
 		case strings.TrimSpace(b64.Str) != "":
 			item.Width, item.Height = decodeImageDimensions(b64.Str)
-			if item.Width == 0 {
-				item.FallbackReason = "unreadable_dimensions"
-			}
 		case strings.TrimSpace(url.Str) != "":
-			item.FallbackReason = "url_only"
+			item.URLOnly = true
 		default:
 			entryErr = errors.New("image data entry has no URL or b64_json")
 			return false
 		}
-		var exact bool
-		item.UnitPrice, exact = info.ImageResolutionPrice.Price(item.Width, item.Height)
-		if !exact && item.FallbackReason == "" {
-			item.FallbackReason = "unpriced_resolution"
-		}
-		result.Images = append(result.Images, item)
+		images = append(images, item)
 		return true
 	}
 	if data.IsObject() {
@@ -81,8 +72,10 @@ func inspectImageResolutionBody(body []byte, info *relaycommon.RelayInfo) (servi
 	} else {
 		data.ForEach(func(_, entry gjson.Result) bool { return inspect(entry) })
 	}
-	result.ActualCount = len(result.Images)
-	return result, entryErr
+	if entryErr != nil {
+		return nil, entryErr
+	}
+	return images, nil
 }
 
 // The response is forwarded verbatim. Require canonical, unique spellings of

@@ -20,13 +20,17 @@ type ImageResolutionTier struct {
 
 // ImageResolutionPrice is immutable after publication as a pricing snapshot.
 type ImageResolutionPrice struct {
-	FallbackPrice float64               `json:"fallback_price"`
-	Tiers         []ImageResolutionTier `json:"tiers,omitempty"`
+	fallbackPrice float64
 	prices        map[imageResolution]float64
 	maxPrice      float64
 }
 
-type ImageResolutionPricesConfig map[string]ImageResolutionPrice
+type imageResolutionPriceConfig struct {
+	FallbackPrice float64               `json:"fallback_price"`
+	Tiers         []ImageResolutionTier `json:"tiers,omitempty"`
+}
+
+type ImageResolutionPricesConfig map[string]imageResolutionPriceConfig
 
 type imageResolution struct {
 	width  int
@@ -34,13 +38,13 @@ type imageResolution struct {
 }
 
 type imageResolutionPriceSnapshot struct {
-	models map[string]*ImageResolutionPrice
+	models map[string]ImageResolutionPrice
 }
 
 var imageResolutionPrices atomic.Pointer[imageResolutionPriceSnapshot]
 
 func init() {
-	imageResolutionPrices.Store(&imageResolutionPriceSnapshot{models: map[string]*ImageResolutionPrice{}})
+	imageResolutionPrices.Store(&imageResolutionPriceSnapshot{models: map[string]ImageResolutionPrice{}})
 }
 
 // MaxPrice returns the greatest configured price, including the fallback.
@@ -60,7 +64,7 @@ func (p *ImageResolutionPrice) Price(width, height int) (float64, bool) {
 	if ok {
 		return price, true
 	}
-	return p.FallbackPrice, false
+	return p.fallbackPrice, false
 }
 
 // GetImageResolutionPrice returns the immutable pricing snapshot for an exact model key.
@@ -69,17 +73,12 @@ func GetImageResolutionPrice(model string) *ImageResolutionPrice {
 	if snapshot == nil {
 		return nil
 	}
-	price := snapshot.models[model]
-	if price == nil {
+	price, ok := snapshot.models[model]
+	if !ok {
 		return nil
 	}
-	copyPrice := *price
-	copyPrice.Tiers = append([]ImageResolutionTier(nil), price.Tiers...)
-	copyPrice.prices = make(map[imageResolution]float64, len(price.prices))
-	for key, value := range price.prices {
-		copyPrice.prices[key] = value
-	}
-	return &copyPrice
+	// Only the value is copied. The private index is read-only after publication.
+	return &price
 }
 
 // ValidateImageResolutionPrices validates an entire replacement map.
@@ -98,7 +97,7 @@ func UpdateImageResolutionPrices(value string) error {
 	return nil
 }
 
-func parseImageResolutionPrices(value string) (map[string]*ImageResolutionPrice, error) {
+func parseImageResolutionPrices(value string) (map[string]ImageResolutionPrice, error) {
 	trimmed := strings.TrimSpace(value)
 	if common.GetJsonType(common.RawMessage(trimmed)) != "object" {
 		return nil, fmt.Errorf("image resolution prices must be a JSON object")
@@ -107,7 +106,7 @@ func parseImageResolutionPrices(value string) (map[string]*ImageResolutionPrice,
 	if err := common.UnmarshalJsonStr(trimmed, &raw); err != nil {
 		return nil, fmt.Errorf("parse image resolution prices: %w", err)
 	}
-	models := make(map[string]*ImageResolutionPrice, len(raw))
+	models := make(map[string]ImageResolutionPrice, len(raw))
 	for model, rawPrice := range raw {
 		if strings.TrimSpace(model) == "" {
 			return nil, fmt.Errorf("image resolution pricing model name must not be empty")
@@ -144,16 +143,19 @@ func parseImageResolutionPrices(value string) (map[string]*ImageResolutionPrice,
 				}
 			}
 		}
-		var price ImageResolutionPrice
-		if err := common.Unmarshal(rawPrice, &price); err != nil {
+		var cfg imageResolutionPriceConfig
+		if err := common.Unmarshal(rawPrice, &cfg); err != nil {
 			return nil, fmt.Errorf("parse image resolution pricing for %q: %w", model, err)
 		}
-		if common.GetJsonType(fallbackRaw) != "number" || math.IsNaN(price.FallbackPrice) || math.IsInf(price.FallbackPrice, 0) || price.FallbackPrice < 0 || price.FallbackPrice > 1_000_000 {
+		if common.GetJsonType(fallbackRaw) != "number" || math.IsNaN(cfg.FallbackPrice) || math.IsInf(cfg.FallbackPrice, 0) || cfg.FallbackPrice < 0 || cfg.FallbackPrice > 1_000_000 {
 			return nil, fmt.Errorf("fallback_price for %q must be between 0 and 1000000", model)
 		}
-		price.prices = make(map[imageResolution]float64, len(price.Tiers))
-		price.maxPrice = price.FallbackPrice
-		for _, tier := range price.Tiers {
+		price := ImageResolutionPrice{
+			fallbackPrice: cfg.FallbackPrice,
+			maxPrice:      cfg.FallbackPrice,
+			prices:        make(map[imageResolution]float64, len(cfg.Tiers)),
+		}
+		for _, tier := range cfg.Tiers {
 			if tier.Width < 1 || tier.Width > 65535 || tier.Height < 1 || tier.Height > 65535 {
 				return nil, fmt.Errorf("tier dimensions for %q must be between 1 and 65535", model)
 			}
@@ -169,7 +171,7 @@ func parseImageResolutionPrices(value string) (map[string]*ImageResolutionPrice,
 				price.maxPrice = tier.Price
 			}
 		}
-		models[model] = &price
+		models[model] = price
 	}
 	return models, nil
 }

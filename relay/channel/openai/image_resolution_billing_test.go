@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
@@ -19,39 +18,30 @@ import (
 )
 
 func TestInspectImageResolutionBody(t *testing.T) {
-	const modelName = "test-inspect-image-resolution"
-	require.NoError(t, billing_setting.UpdateImageResolutionPrices(`{"test-inspect-image-resolution":{"fallback_price":0.07,"tiers":[{"width":11,"height":13,"price":0.03}]}}`))
-	t.Cleanup(func() { assert.NoError(t, billing_setting.UpdateImageResolutionPrices(`{}`)) })
-	info := &relaycommon.RelayInfo{
-		ImageResolutionPrice:     billing_setting.GetImageResolutionPrice(modelName),
-		ImageResolutionRequested: 1,
-	}
-	require.NotNil(t, info.ImageResolutionPrice)
-
 	encodePNG := func(width, height int) string {
 		var data bytes.Buffer
 		require.NoError(t, png.Encode(&data, image.NewRGBA(image.Rect(0, 0, width, height))))
 		return base64.StdEncoding.EncodeToString(data.Bytes())
 	}
-	exact := service.ImageResolutionImage{Width: 11, Height: 13, UnitPrice: 0.03}
-	urlOnly := service.ImageResolutionImage{UnitPrice: 0.07, FallbackReason: "url_only"}
+	exact := service.GeneratedImageDimensions{Width: 11, Height: 13}
+	urlOnly := service.GeneratedImageDimensions{URLOnly: true}
 	hasBoth := fmt.Sprintf(`{"url":"https://example.com/image.png","b64_json":"%s"}`, encodePNG(11, 13))
 	urlObject := `{"url":"https://example.com/image.png"}`
 	tests := []struct {
 		name string
 		body string
-		want []service.ImageResolutionImage
+		want []service.GeneratedImageDimensions
 		bad  bool
 	}{
-		{name: "one object with URL and base64 counts once", body: `{"data":` + hasBoth + `}`, want: []service.ImageResolutionImage{exact}},
-		{name: "duplicates remain separate outputs", body: `{"data":[` + hasBoth + `,` + hasBoth + `]}`, want: []service.ImageResolutionImage{exact, exact}},
-		{name: "mixed exact and fallback prices", body: fmt.Sprintf(`{"data":[%s,%s,{"b64_json":"abcd"},{"b64_json":"%s"}]}`, hasBoth, urlObject, encodePNG(13, 11)), want: []service.ImageResolutionImage{
+		{name: "one object with URL and base64 counts once", body: `{"data":` + hasBoth + `}`, want: []service.GeneratedImageDimensions{exact}},
+		{name: "duplicates remain separate outputs", body: `{"data":[` + hasBoth + `,` + hasBoth + `]}`, want: []service.GeneratedImageDimensions{exact, exact}},
+		{name: "mixed readable and unreadable dimensions", body: fmt.Sprintf(`{"data":[%s,%s,{"b64_json":"abcd"},{"b64_json":"%s"}]}`, hasBoth, urlObject, encodePNG(13, 11)), want: []service.GeneratedImageDimensions{
 			exact, urlOnly,
-			{UnitPrice: 0.07, FallbackReason: "unreadable_dimensions"},
-			{Width: 13, Height: 11, UnitPrice: 0.07, FallbackReason: "unpriced_resolution"},
+			{},
+			{Width: 13, Height: 11},
 		}},
-		{name: "single escaped billing keys", body: fmt.Sprintf(`{"\u0064ata":[{"\u0075rl":"https://example.com/image.png","b64_\u006ason":"%s"}],"\u0065rror":null}`, encodePNG(11, 13)), want: []service.ImageResolutionImage{exact}},
-		{name: "unrelated provider fields", body: `{"data":[{"url":"https://example.com/image.png","size":1,"size":2}],"metadata":{"data":[],"DATA":null}}`, want: []service.ImageResolutionImage{urlOnly}},
+		{name: "single escaped billing keys", body: fmt.Sprintf(`{"\u0064ata":[{"\u0075rl":"https://example.com/image.png","b64_\u006ason":"%s"}],"\u0065rror":null}`, encodePNG(11, 13)), want: []service.GeneratedImageDimensions{exact}},
+		{name: "unrelated provider fields", body: `{"data":[{"url":"https://example.com/image.png","size":1,"size":2}],"metadata":{"data":[],"DATA":null}}`, want: []service.GeneratedImageDimensions{urlOnly}},
 		{name: "missing data", body: `{}`},
 		{name: "null data", body: `{"data":null}`},
 		{name: "empty array", body: `{"data":[]}`},
@@ -63,15 +53,13 @@ func TestInspectImageResolutionBody(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := inspectImageResolutionBody([]byte(tt.body), info)
+			got, err := inspectImageResolutionBody([]byte(tt.body))
 			if tt.bad {
 				require.Error(t, err)
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, info.ImageResolutionRequested, got.RequestedCount)
-			assert.Equal(t, len(tt.want), got.ActualCount)
-			assert.Equal(t, tt.want, got.Images)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }
@@ -95,8 +83,7 @@ func TestInspectImageResolutionBodyRejectsAmbiguousFields(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			info := &relaycommon.RelayInfo{ImageResolutionRequested: 1}
-			_, err := inspectImageResolutionBody([]byte(tt.body), info)
+			_, err := inspectImageResolutionBody([]byte(tt.body))
 			require.ErrorContains(t, err, fmt.Sprintf("image response field %q", tt.field))
 		})
 	}
@@ -105,7 +92,7 @@ func TestInspectImageResolutionBodyRejectsAmbiguousFields(t *testing.T) {
 func TestOpenaiImageHandlerDoesNotForwardAmbiguousResolutionResponse(t *testing.T) {
 	body := `{"data":null,"data":[{"url":"https://example.com/image.png"}]}`
 	c, recorder, resp, info := newImageTestContext(t, body, "application/json", false)
-	info.ImageResolutionPrice = &billing_setting.ImageResolutionPrice{FallbackPrice: 0.07}
+	info.ImageResolutionPrice = new(billing_setting.ImageResolutionPrice)
 	info.ImageResolutionRequested = 1
 
 	usage, err := OpenaiImageHandler(c, info, resp)

@@ -64,12 +64,16 @@ func TestImageResolutionPricesRejectInvalidValues(t *testing.T) {
 }
 
 func TestInvalidUpdatePreservesSnapshot(t *testing.T) {
+	previous := imageResolutionPrices.Load()
+	t.Cleanup(func() { imageResolutionPrices.Store(previous) })
 	require.NoError(t, UpdateImageResolutionPrices(`{"snapshot-test":{"fallback_price":4}}`))
 	current := GetImageResolutionPrice("snapshot-test")
 	require.NotNil(t, current)
 	require.Error(t, UpdateImageResolutionPrices(`{"snapshot-test":{"tiers":[]}}`))
 	loaded := GetImageResolutionPrice("snapshot-test")
 	require.NotNil(t, loaded)
-	assert.Equal(t, current.FallbackPrice, loaded.FallbackPrice, "invalid config must not replace live snapshot")
+	fallback, matched := loaded.Price(1, 1)
+	assert.Equal(t, 4.0, fallback, "invalid config must not replace live snapshot")
+	assert.False(t, matched)
 	assert.Equal(t, current.MaxPrice(), loaded.MaxPrice())
 }
