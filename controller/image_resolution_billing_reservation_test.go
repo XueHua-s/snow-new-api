@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
-
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting"
@@ -17,6 +16,7 @@ import (
 )
 
 func testImageResolutionUnfundedOverreturn(t *testing.T) {
+	const statusMapping = `{"403":200}`
 	for _, tc := range []struct {
 		name          string
 		wallet, token int
@@ -41,6 +41,7 @@ func testImageResolutionUnfundedOverreturn(t *testing.T) {
 				w.Header().Set("Content-Type", "application/json")
 				_, _ = fmt.Fprint(w, `{"data":[{"url":"https://images.invalid/first"},{"url":"https://images.invalid/second"},{"url":"https://images.invalid/third"}]}`)
 			})
+			require.NoError(t, model.DB.Model(channel).Update("status_code_mapping", statusMapping).Error)
 			response := f.generate(1)
 			require.Equal(t, http.StatusForbidden, response.Code, response.Body.String())
 			assert.Contains(t, response.Body.String(), fmt.Sprintf(`"code":%q`, tc.code))
@@ -51,6 +52,21 @@ func testImageResolutionUnfundedOverreturn(t *testing.T) {
 			assert.Zero(t, channel.UsedQuota)
 		})
 	}
+	t.Run("upstream 403 uses channel mapping", func(t *testing.T) {
+		f := setupImageBillingHTTP(t)
+		requireImagePriceSave(t, f.savePrices(imagePrices), imagePrices)
+		channel := f.addUpstream(t, 0, nil, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = fmt.Fprint(w, `{"error":{"message":"upstream quota rejected","type":"new_api_error","code":"insufficient_user_quota"}}`)
+		})
+		require.NoError(t, model.DB.Model(channel).Update("status_code_mapping", statusMapping).Error)
+
+		response := f.generate(1)
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+		assert.Contains(t, response.Body.String(), "upstream quota rejected")
+		f.requireRefund(t, imageWalletQuota, imageTokenQuota)
+	})
 }
 
 func testImageResolutionUnfundedRetry(t *testing.T) {

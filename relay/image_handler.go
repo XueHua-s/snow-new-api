@@ -148,7 +148,13 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 
 	usage, newAPIError := adaptor.DoResponse(c, httpResp, info)
 	if newAPIError != nil {
-		// reset status code 重置状态码
+		// Preserve local image settlement quota rejections regardless of channel status mappings.
+		if info.ImageResolutionPrice != nil && newAPIError.StatusCode == http.StatusForbidden && newAPIError.GetErrorType() == types.ErrorTypeNewAPIError {
+			switch newAPIError.GetErrorCode() {
+			case types.ErrorCodeInsufficientUserQuota, types.ErrorCodePreConsumeTokenQuotaFailed:
+				return newAPIError
+			}
+		}
 		service.ResetStatusCode(newAPIError, statusCodeMappingStr)
 		return newAPIError
 	}
