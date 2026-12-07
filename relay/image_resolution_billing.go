@@ -22,7 +22,7 @@ import (
 // These adapters send a JSON generation request and return through OpenaiImageHandler.
 func supportsImageResolutionBilling(apiType int) bool {
 	switch apiType {
-	case constant.APITypeOpenAI, constant.APITypeNewAPI, constant.APITypeOpenRouter,
+	case constant.APITypeOpenAI, constant.APITypeNewAPI, constant.APITypeSub2API, constant.APITypeOpenRouter,
 		constant.APITypeXinference, constant.APITypeXai, constant.APITypeSiliconFlow,
 		constant.APITypeAdvancedCustom:
 		return true

@@ -66,6 +66,7 @@ func TestImageResolutionBillingHTTP(t *testing.T) {
 	require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(`{"billing-integration-image":0.0625}`))
 
 	t.Run("actual dimensions mixed fallback and snapshot", testImageResolutionActualSettlement)
+	t.Run("Sub2API settles exact image dimensions", testImageResolutionSub2API)
 	t.Run("insufficient funds stop before upstream", testImageResolutionInsufficientQuota)
 	t.Run("concurrent reservations cannot overspend", testImageResolutionConcurrentReservation)
 	t.Run("empty result settles at zero", testImageResolutionEmptyResult)
@@ -130,10 +131,15 @@ func (f *imageBillingHTTPFixture) request(method, path, bearer, body string) *ht
 
 func (f *imageBillingHTTPFixture) addUpstream(t *testing.T, priority int64, override *string, handler http.HandlerFunc) *model.Channel {
 	t.Helper()
+	return f.addUpstreamChannel(t, constant.ChannelTypeOpenAI, priority, override, handler)
+}
+
+func (f *imageBillingHTTPFixture) addUpstreamChannel(t *testing.T, channelType int, priority int64, override *string, handler http.HandlerFunc) *model.Channel {
+	t.Helper()
 	upstream := httptest.NewServer(handler)
 	t.Cleanup(upstream.Close)
 	channel := &model.Channel{
-		Name: t.Name(), Type: constant.ChannelTypeOpenAI, Key: "synthetic-upstream-key", BaseURL: &upstream.URL,
+		Name: t.Name(), Type: channelType, Key: "synthetic-upstream-key", BaseURL: &upstream.URL,
 		Status: common.ChannelStatusEnabled, Models: imageBillingModel, Group: "default", Priority: &priority,
 		ParamOverride: override, AutoBan: common.GetPointer(0),
 	}
@@ -217,4 +223,25 @@ func (f *imageBillingHTTPFixture) requireRefund(t *testing.T, wallet, tokenBalan
 		}
 	}, 3*time.Second, 10*time.Millisecond)
 	assert.Empty(t, f.consumeLogs(t))
+}
+
+func testImageResolutionSub2API(t *testing.T) {
+	f := setupImageBillingHTTP(t)
+	requireImagePriceSave(t, f.savePrices(imagePrices), imagePrices)
+	raw := fmt.Sprintf("{\n  \"data\": [{\"b64_json\":%q}]\n}\n", imageBillingPNG(t, 16, 8))
+	channel := f.addUpstreamChannel(t, constant.ChannelTypeSub2API, 0, nil, func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, imageBillingPath, r.URL.Path)
+		assertImageUpstreamReservation(t, f, r, 1, 100)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, raw)
+	})
+	response := f.generate(1)
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	assert.Equal(t, raw, response.Body.String())
+	entry := f.assertCharge(t, channel, imageWalletQuota, imageTokenQuota, 25)
+	assert.Equal(t, service.ImageResolutionSettlement{
+		RequestedCount: 1,
+		ActualCount:    1,
+		Images:         []service.ImageResolutionImage{{Width: 16, Height: 8, UnitPrice: .125}},
+	}, requireImageSettlement(t, entry))
 }
