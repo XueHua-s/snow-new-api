@@ -25,11 +25,13 @@ func inspectImageResolutionBody(body []byte, info *relaycommon.RelayInfo) (servi
 	if !gjson.ValidBytes(body) {
 		return result, errors.New("invalid image response JSON")
 	}
-	root := gjson.ParseBytes(body)
-	if !root.IsObject() || root.Get("error").Type != gjson.Null {
+	data, responseError, err := readImageResponseFields(gjson.ParseBytes(body), "data", "error")
+	if err != nil {
+		return result, err
+	}
+	if responseError.Type != gjson.Null {
 		return result, errors.New("invalid image response envelope")
 	}
-	data := root.Get("data")
 	switch {
 	case data.Type == gjson.Null:
 		return result, nil
@@ -44,8 +46,12 @@ func inspectImageResolutionBody(body []byte, info *relaycommon.RelayInfo) (servi
 			entryErr = fmt.Errorf("image response contains more than %d images", dto.MaxImageN)
 			return false
 		}
-		url, b64 := entry.Get("url"), entry.Get("b64_json")
-		if !entry.IsObject() || (url.Type != gjson.Null && url.Type != gjson.String) || (b64.Type != gjson.Null && b64.Type != gjson.String) {
+		url, b64, err := readImageResponseFields(entry, "url", "b64_json")
+		if err != nil {
+			entryErr = err
+			return false
+		}
+		if (url.Type != gjson.Null && url.Type != gjson.String) || (b64.Type != gjson.Null && b64.Type != gjson.String) {
 			entryErr = errors.New("invalid image data entry")
 			return false
 		}
@@ -77,6 +83,36 @@ func inspectImageResolutionBody(body []byte, info *relaycommon.RelayInfo) (servi
 	}
 	result.ActualCount = len(result.Images)
 	return result, entryErr
+}
+
+// The response is forwarded verbatim. Require canonical, unique spellings of
+// billing fields so case-insensitive or last-key-wins clients see the same values.
+func readImageResponseFields(object gjson.Result, firstName, secondName string) (gjson.Result, gjson.Result, error) {
+	var first, second gjson.Result
+	if !object.IsObject() {
+		return first, second, errors.New("image response fields must be in an object")
+	}
+	var fieldErr error
+	object.ForEach(func(key, value gjson.Result) bool {
+		field := key.Str
+		var name string
+		var target *gjson.Result
+		switch {
+		case strings.EqualFold(field, firstName):
+			name, target = firstName, &first
+		case strings.EqualFold(field, secondName):
+			name, target = secondName, &second
+		default:
+			return true
+		}
+		if field != name || target.Exists() {
+			fieldErr = fmt.Errorf("image response field %q must appear at most once with its canonical spelling", name)
+			return false
+		}
+		*target = value
+		return true
+	})
+	return first, second, fieldErr
 }
 
 func decodeImageDimensions(value string) (int, int) {

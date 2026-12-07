@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -49,6 +50,8 @@ func TestInspectImageResolutionBody(t *testing.T) {
 			{UnitPrice: 0.07, FallbackReason: "unreadable_dimensions"},
 			{Width: 13, Height: 11, UnitPrice: 0.07, FallbackReason: "unpriced_resolution"},
 		}},
+		{name: "single escaped billing keys", body: fmt.Sprintf(`{"\u0064ata":[{"\u0075rl":"https://example.com/image.png","b64_\u006ason":"%s"}],"\u0065rror":null}`, encodePNG(11, 13)), want: []service.ImageResolutionImage{exact}},
+		{name: "unrelated provider fields", body: `{"data":[{"url":"https://example.com/image.png","size":1,"size":2}],"metadata":{"data":[],"DATA":null}}`, want: []service.ImageResolutionImage{urlOnly}},
 		{name: "missing data", body: `{}`},
 		{name: "null data", body: `{"data":null}`},
 		{name: "empty array", body: `{"data":[]}`},
@@ -71,6 +74,46 @@ func TestInspectImageResolutionBody(t *testing.T) {
 			assert.Equal(t, tt.want, got.Images)
 		})
 	}
+}
+
+func TestInspectImageResolutionBodyRejectsAmbiguousFields(t *testing.T) {
+	const imageURL = `{"url":"https://example.com/image.png"}`
+	tests := []struct {
+		name  string
+		body  string
+		field string
+	}{
+		{name: "duplicate data after null", body: `{"data":null,"data":[` + imageURL + `]}`, field: "data"},
+		{name: "escaped duplicate data", body: `{"data":null,"\u0064ata":[` + imageURL + `]}`, field: "data"},
+		{name: "case alias for data", body: `{"data":null,"DATA":[` + imageURL + `]}`, field: "data"},
+		{name: "duplicate error after null", body: `{"error":null,"error":null}`, field: "error"},
+		{name: "case alias for error", body: `{"Error":null}`, field: "error"},
+		{name: "duplicate URL", body: `{"data":{"url":"https://example.com/image.png","url":null}}`, field: "url"},
+		{name: "case alias for URL", body: `{"data":{"URL":"https://example.com/image.png"}}`, field: "url"},
+		{name: "escaped duplicate base64", body: `{"data":[{"b64_json":"abcd","b64_\u006ason":"efgh"}]}`, field: "b64_json"},
+		{name: "case alias for base64", body: `{"data":[{"url":"https://example.com/image.png","B64_JSON":"abcd"}]}`, field: "b64_json"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			info := &relaycommon.RelayInfo{ImageResolutionRequested: 1}
+			_, err := inspectImageResolutionBody([]byte(tt.body), info)
+			require.ErrorContains(t, err, fmt.Sprintf("image response field %q", tt.field))
+		})
+	}
+}
+
+func TestOpenaiImageHandlerDoesNotForwardAmbiguousResolutionResponse(t *testing.T) {
+	body := `{"data":null,"data":[{"url":"https://example.com/image.png"}]}`
+	c, recorder, resp, info := newImageTestContext(t, body, "application/json", false)
+	info.ImageResolutionPrice = &billing_setting.ImageResolutionPrice{FallbackPrice: 0.07}
+	info.ImageResolutionRequested = 1
+
+	usage, err := OpenaiImageHandler(c, info, resp)
+
+	require.NotNil(t, err)
+	assert.Equal(t, http.StatusBadGateway, err.StatusCode)
+	assert.Nil(t, usage)
+	assert.Empty(t, recorder.Body.String())
 }
 
 func TestDecodeImageDimensionsReadsLargeBase64Prefix(t *testing.T) {
