@@ -22,6 +22,8 @@ import { getDynamicPricingSummary } from '../lib/dynamic-price'
 import { isTokenBasedModel } from '../lib/model-helpers'
 import { formatFixedPrice, formatGroupPrice } from '../lib/price'
 import type { PriceType, PricingModel, TokenUnit } from '../types'
+import { ImageResolutionPrices } from './image-resolution-prices'
+import { ModelBillingModeBadge } from './model-billing-mode-badge'
 import { SectionTitle } from './model-detail-section-title'
 
 // ----------------------------------------------------------------------------
@@ -36,6 +38,22 @@ export function PriceSection(props: {
   showRechargePrice: boolean
 }) {
   const { t } = useTranslation()
+  if (props.model.image_resolution_price) {
+    return (
+      <section>
+        <SectionTitle>{t('Base Price')}</SectionTitle>
+        <ImageResolutionPrices
+          pricing={props.model.image_resolution_price}
+          groupRatio={1}
+          showRechargePrice={props.showRechargePrice}
+          priceRate={props.priceRate}
+          usdExchangeRate={props.usdExchangeRate}
+          className='bg-muted/20 rounded-lg border px-3 py-2.5'
+        />
+      </section>
+    )
+  }
+
   const isTokenBased = isTokenBasedModel(props.model)
   const tokenUnitLabel = props.tokenUnit === 'K' ? '1K' : '1M'
   const baseGroupKey = '_base'
@@ -135,7 +153,7 @@ export function PriceSection(props: {
           </div>
         ) : (
           <p className='text-muted-foreground text-sm'>
-            {t('Dynamic Pricing')}
+            <ModelBillingModeBadge model={props.model} />
           </p>
         )}
         {dynamicSummary.secondaryEntries.length > 0 && (

@@ -58,6 +58,12 @@ export function usePricingData() {
         vendor_icon: vendor?.icon,
         vendor_description: vendor?.description,
         group_ratio: data.group_ratio,
+        image_resolution_price: Object.hasOwn(
+          data.image_resolution_prices ?? {},
+          model.model_name
+        )
+          ? data.image_resolution_prices?.[model.model_name]
+          : undefined,
       }
     })
   }, [data])

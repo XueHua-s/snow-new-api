@@ -3,6 +3,7 @@ package billing_setting
 import (
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"sync/atomic"
 
@@ -31,6 +32,12 @@ type imageResolutionPriceConfig struct {
 }
 
 type ImageResolutionPricesConfig map[string]imageResolutionPriceConfig
+
+// ImageResolutionQuote describes the fallback and exact-dimension rates for the catalog.
+type ImageResolutionQuote struct {
+	FallbackPrice float64               `json:"fallback_price"`
+	Tiers         []ImageResolutionTier `json:"tiers"`
+}
 
 type imageResolution struct {
 	width  int
@@ -79,6 +86,31 @@ func GetImageResolutionPrice(model string) *ImageResolutionPrice {
 	}
 	// Only the value is copied. The private index is read-only after publication.
 	return &price
+}
+
+// GetImageResolutionQuotes returns detached copies for the exact model keys
+// requested, all read from the same active snapshot used by image billing.
+func GetImageResolutionQuotes(models []string) map[string]ImageResolutionQuote {
+	quotes := make(map[string]ImageResolutionQuote)
+	snapshot := imageResolutionPrices.Load()
+	for _, model := range models {
+		config, ok := snapshot.models[model]
+		if !ok {
+			continue
+		}
+		tiers := make([]ImageResolutionTier, 0, len(config.prices))
+		for size, price := range config.prices {
+			tiers = append(tiers, ImageResolutionTier{Width: size.width, Height: size.height, Price: price})
+		}
+		sort.Slice(tiers, func(i, j int) bool {
+			if tiers[i].Width == tiers[j].Width {
+				return tiers[i].Height < tiers[j].Height
+			}
+			return tiers[i].Width < tiers[j].Width
+		})
+		quotes[model] = ImageResolutionQuote{FallbackPrice: config.fallbackPrice, Tiers: tiers}
+	}
+	return quotes
 }
 
 // ValidateImageResolutionPrices validates an entire replacement map.

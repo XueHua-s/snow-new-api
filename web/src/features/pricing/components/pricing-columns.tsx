@@ -32,13 +32,18 @@ import {
   getDynamicPricingSummary,
 } from '../lib/dynamic-price'
 import { parseTags } from '../lib/filters'
-import { isTokenBasedModel } from '../lib/model-helpers'
+import {
+  getCatalogGroups,
+  getDisplayGroupRatio,
+  isTokenBasedModel,
+} from '../lib/model-helpers'
 import {
   formatPrice,
   formatRequestPrice,
   stripTrailingZeros,
 } from '../lib/price'
 import type { PricingModel, TokenUnit } from '../types'
+import { ImageResolutionPrices } from './image-resolution-prices'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
 
 // ----------------------------------------------------------------------------
@@ -112,6 +117,18 @@ export function usePricingColumns(
       ),
       cell: ({ row }) => {
         const model = row.original
+        if (model.image_resolution_price) {
+          return (
+            <ImageResolutionPrices
+              pricing={model.image_resolution_price}
+              groupRatio={getDisplayGroupRatio(model, selectedGroup)}
+              showRechargePrice={showRechargePrice}
+              priceRate={priceRate}
+              usdExchangeRate={usdExchangeRate}
+              compact
+            />
+          )
+        }
         const dynamicSummary = getDynamicPricingSummary(model, {
           tokenUnit,
           showRechargePrice,
@@ -144,7 +161,7 @@ export function usePricingColumns(
           if (primaryEntries.length === 0) {
             return (
               <span className='text-muted-foreground text-xs'>
-                {t('Dynamic Pricing')}
+                <ModelBillingModeBadge model={model} />
               </span>
             )
           }
@@ -241,6 +258,9 @@ export function usePricingColumns(
       header: t('Cached'),
       cell: ({ row }) => {
         const model = row.original
+        if (model.image_resolution_price) {
+          return <span className='text-muted-foreground/30 text-xs'>—</span>
+        }
         const dynamicSummary = getDynamicPricingSummary(model, {
           tokenUnit,
           showRechargePrice,
@@ -394,17 +414,17 @@ export function usePricingColumns(
       accessorKey: 'enable_groups',
       header: t('Groups'),
       cell: ({ row }) => {
-        const groups = row.original.enable_groups || []
+        const groups = getCatalogGroups(row.original)
+        if (!groups.length) return null
         return (
-          <BadgeListCell
-            items={groups.map((group) => (
+          <div className='flex flex-wrap gap-1'>
+            {groups.map((group) => (
               <GroupBadge key={group} group={group} size='sm' />
             ))}
-            tooltipClassName='max-w-[280px] p-2'
-          />
+          </div>
         )
       },
-      size: 130,
+      size: 210,
       enableSorting: false,
     },
   ]

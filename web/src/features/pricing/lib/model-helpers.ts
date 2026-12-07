@@ -23,6 +23,15 @@ import type { PricingModel } from '../types'
 // Model Helper Utilities
 // ----------------------------------------------------------------------------
 
+/** Preserve the groups provided by the catalog and put the default first. */
+export function getCatalogGroups(model: PricingModel): string[] {
+  return [...new Set(model.enable_groups ?? [])].sort((a, b) => {
+    if (a === 'default') return -1
+    if (b === 'default') return 1
+    return a.localeCompare(b, 'en', { ignorePunctuation: true })
+  })
+}
+
 /**
  * Get available groups for a model
  */

@@ -1,9 +1,13 @@
 package controller
 
 import (
+	"slices"
+
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
 	"github.com/gin-gonic/gin"
@@ -64,7 +68,7 @@ func GetPricing(c *gin.Context) {
 		}
 	}
 
-	c.JSON(200, gin.H{
+	response := gin.H{
 		"success":            true,
 		"data":               pricing,
 		"vendors":            model.GetVendors(),
@@ -73,7 +77,21 @@ func GetPricing(c *gin.Context) {
 		"supported_endpoint": model.GetSupportedEndpointMap(),
 		"auto_groups":        service.GetUserAutoGroup(group),
 		"pricing_version":    "a42d372ccf0b5dd13ecf71203521f9d2",
-	})
+	}
+	if quotes := catalogImageResolutionQuotes(pricing); len(quotes) > 0 {
+		response["image_resolution_prices"] = quotes
+	}
+	c.JSON(200, response)
+}
+
+func catalogImageResolutionQuotes(pricing []model.Pricing) map[string]billing_setting.ImageResolutionQuote {
+	var models []string
+	for _, item := range pricing {
+		if slices.Contains(item.SupportedEndpointTypes, constant.EndpointTypeImageGeneration) {
+			models = append(models, item.ModelName)
+		}
+	}
+	return billing_setting.GetImageResolutionQuotes(models)
 }
 
 func ResetModelRatio(c *gin.Context) {

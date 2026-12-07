@@ -222,21 +222,13 @@ export function formatFixedPrice(
     return '-'
   }
 
-  const ratio = getConfiguredGroupRatio(groupRatio, group)
-  let priceInUSD = (model.model_price || 0) * ratio
-
-  priceInUSD = applyRechargeRate(
-    priceInUSD,
+  return formatPerUnitPrice(
+    model.model_price || 0,
+    getConfiguredGroupRatio(groupRatio, group),
     showWithRecharge,
     priceRate,
     usdExchangeRate
   )
-
-  return formatCurrencyFromUSD(priceInUSD, {
-    digitsLarge: 4,
-    digitsSmall: 4,
-    abbreviate: false,
-  })
 }
 
 /**
@@ -253,20 +245,30 @@ export function formatRequestPrice(
     return '-'
   }
 
-  const displayGroupRatio = getDisplayGroupRatio(model, selectedGroup)
-
-  let priceInUSD = (model.model_price || 0) * displayGroupRatio
-
-  priceInUSD = applyRechargeRate(
-    priceInUSD,
+  return formatPerUnitPrice(
+    model.model_price || 0,
+    getDisplayGroupRatio(model, selectedGroup),
     showWithRecharge,
     priceRate,
     usdExchangeRate
   )
+}
 
-  return formatCurrencyFromUSD(priceInUSD, {
-    digitsLarge: 4,
-    digitsSmall: 4,
-    abbreviate: false,
-  })
+/** Format a per-unit base amount using the catalog's group and currency settings. */
+export function formatPerUnitPrice(
+  basePrice: number,
+  groupRatio: number,
+  showWithRecharge = false,
+  priceRate = 1,
+  usdExchangeRate = 1
+): string {
+  return formatCurrencyFromUSD(
+    applyRechargeRate(
+      basePrice * groupRatio,
+      showWithRecharge,
+      priceRate,
+      usdExchangeRate
+    ),
+    { digitsLarge: 4, digitsSmall: 4, abbreviate: false }
+  )
 }

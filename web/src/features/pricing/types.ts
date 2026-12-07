@@ -27,6 +27,17 @@ export type PricingVendor = {
   description?: string
 }
 
+export type ImageResolutionTier = {
+  width: number
+  height: number
+  price: number
+}
+
+export type ImageResolutionPricing = {
+  fallback_price: number
+  tiers: ImageResolutionTier[]
+}
+
 export type PricingModel = {
   id: number
   model_name: string
@@ -40,6 +51,7 @@ export type PricingModel = {
   model_ratio: number
   completion_ratio: number
   model_price?: number
+  image_resolution_price?: ImageResolutionPricing
   cache_ratio?: number | null
   create_cache_ratio?: number | null
   image_ratio?: number | null
@@ -97,6 +109,7 @@ export type PricingData = {
   usable_group: Record<string, { desc: string; ratio: number }>
   supported_endpoint: Record<string, string>
   auto_groups: string[]
+  image_resolution_prices?: Record<string, ImageResolutionPricing>
 }
 
 export type TokenUnit = 'M' | 'K'

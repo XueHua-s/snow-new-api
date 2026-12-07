@@ -20,8 +20,8 @@ import { useTranslation } from 'react-i18next'
 
 import { StatusBadge, type StatusVariant } from '@/components/status-badge'
 
-import { isDynamicPricingModel } from '../lib/dynamic-price'
-import { isTokenBasedModel } from '../lib/model-helpers'
+import { getQuotaTypeLabels, QUOTA_TYPES } from '../constants'
+import { getBillingDisplayType } from '../lib/billing-display'
 import type { PricingModel } from '../types'
 
 interface ModelBillingModeBadgeProps {
@@ -31,16 +31,11 @@ interface ModelBillingModeBadgeProps {
 
 export function ModelBillingModeBadge(props: ModelBillingModeBadgeProps) {
   const { t } = useTranslation()
-  let label = t('Per Request')
+  const type = getBillingDisplayType(props.model)
+  const label = getQuotaTypeLabels(t)[type]
   let variant: StatusVariant = 'purple'
-
-  if (isDynamicPricingModel(props.model)) {
-    label = t('Dynamic Pricing')
-    variant = 'warning'
-  } else if (isTokenBasedModel(props.model)) {
-    label = t('Token-based')
-    variant = 'info'
-  }
+  if (type === QUOTA_TYPES.TOKEN) variant = 'info'
+  if (type === QUOTA_TYPES.DYNAMIC) variant = 'warning'
 
   return (
     <StatusBadge

@@ -38,6 +38,7 @@ import {
 import { cn } from '@/lib/utils'
 
 import { parseTags } from '../lib/filters'
+import { getCatalogGroups } from '../lib/model-helpers'
 import type { ModelCapability, PricingModel } from '../types'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
 import { SectionTitle } from './model-detail-section-title'
@@ -395,7 +396,7 @@ function ModelBackendSignalsSection(props: { model: PricingModel }) {
 function ModelBackendProviderSection(props: { model: PricingModel }) {
   const { t } = useTranslation()
   const model = props.model
-  const groups = normalizeCatalogItems(model.enable_groups)
+  const groups = getCatalogGroups(model)
   const endpoints = normalizeCatalogItems(model.supported_endpoint_types)
   const tags = parseTags(model.tags)
   const cells: React.ReactNode[] = []

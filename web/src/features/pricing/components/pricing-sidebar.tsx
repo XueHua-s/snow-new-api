@@ -37,6 +37,7 @@ import {
   getEndpointTypeLabels,
   getQuotaTypeLabels,
 } from '../constants'
+import { getBillingDisplayType } from '../lib/billing-display'
 import { parseTags } from '../lib/filters'
 import type { PricingModel, PricingVendor } from '../types'
 
@@ -198,16 +199,19 @@ export function PricingSidebar(props: PricingSidebarProps) {
       label: quotaTypeLabels[QUOTA_TYPES.ALL],
       count: props.models.length,
     },
-    {
-      value: QUOTA_TYPES.TOKEN,
-      label: quotaTypeLabels[QUOTA_TYPES.TOKEN],
-      count: countBy(props.models, (model) => model.quota_type === 0),
-    },
-    {
-      value: QUOTA_TYPES.REQUEST,
-      label: quotaTypeLabels[QUOTA_TYPES.REQUEST],
-      count: countBy(props.models, (model) => model.quota_type === 1),
-    },
+    ...[
+      QUOTA_TYPES.TOKEN,
+      QUOTA_TYPES.RESOLUTION,
+      QUOTA_TYPES.DYNAMIC,
+      QUOTA_TYPES.REQUEST,
+    ].map((type) => ({
+      value: type,
+      label: quotaTypeLabels[type],
+      count: countBy(
+        props.models,
+        (model) => getBillingDisplayType(model) === type
+      ),
+    })),
   ]
 
   const tagOptions: FilterOption[] = [

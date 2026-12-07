@@ -27,9 +27,14 @@ import {
   getDynamicPricingTiers,
   isDynamicPricingModel,
 } from '../lib/dynamic-price'
-import { getAvailableGroups, isTokenBasedModel } from '../lib/model-helpers'
+import {
+  getAvailableGroups,
+  getConfiguredGroupRatio,
+  isTokenBasedModel,
+} from '../lib/model-helpers'
 import { formatFixedPrice, formatGroupPrice } from '../lib/price'
 import type { PriceType, PricingModel, TokenUnit } from '../types'
+import { ImageResolutionPrices } from './image-resolution-prices'
 import { SectionTitle } from './model-detail-section-title'
 
 // ----------------------------------------------------------------------------
@@ -121,7 +126,8 @@ export function GroupPricingSection(props: {
     [props.model, props.usableGroup]
   )
 
-  const isTokenBased = isTokenBasedModel(props.model)
+  const resolutionPricing = props.model.image_resolution_price
+  const isTokenBased = !resolutionPricing && isTokenBasedModel(props.model)
   const tokenUnitLabel = props.tokenUnit === 'K' ? '1K' : '1M'
 
   const extraPriceTypes = useMemo(() => {
@@ -164,7 +170,7 @@ export function GroupPricingSection(props: {
   const thClass =
     'text-muted-foreground py-2 text-[10px] font-medium tracking-wider uppercase'
 
-  if (isDynamicPricingModel(props.model)) {
+  if (!resolutionPricing && isDynamicPricingModel(props.model)) {
     const dynamicTiers = getDynamicPricingTiers(props.model)
 
     if (dynamicTiers.length === 0) {
@@ -287,13 +293,23 @@ export function GroupPricingSection(props: {
       props.groupRatio
     )
   const renderFixedGroupPrice = (group: string) =>
-    formatFixedPrice(
-      props.model,
-      group,
-      showRechargePrice,
-      props.priceRate,
-      props.usdExchangeRate,
-      props.groupRatio
+    resolutionPricing ? (
+      <ImageResolutionPrices
+        pricing={resolutionPricing}
+        groupRatio={getConfiguredGroupRatio(props.groupRatio, group)}
+        showRechargePrice={showRechargePrice}
+        priceRate={props.priceRate}
+        usdExchangeRate={props.usdExchangeRate}
+      />
+    ) : (
+      formatFixedPrice(
+        props.model,
+        group,
+        showRechargePrice,
+        props.priceRate,
+        props.usdExchangeRate,
+        props.groupRatio
+      )
     )
 
   return (
@@ -319,7 +335,8 @@ export function GroupPricingSection(props: {
             header: t('Ratio'),
             className: thClass,
             cellClassName: 'text-muted-foreground py-2.5 font-mono',
-            cell: (group) => `${props.groupRatio[group] || 1}x`,
+            cell: (group) =>
+              `${getConfiguredGroupRatio(props.groupRatio, group)}x`,
           },
           ...(isTokenBased
             ? [

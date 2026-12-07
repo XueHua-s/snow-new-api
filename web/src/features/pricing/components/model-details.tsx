@@ -126,6 +126,7 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
   const showRechargePrice = props.showRechargePrice ?? false
 
   const isDynamic =
+    !props.model.image_resolution_price &&
     props.model.billing_mode === 'tiered_expr' &&
     Boolean(props.model.billing_expr)
 

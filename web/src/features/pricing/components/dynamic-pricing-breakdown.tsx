@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { StaticDataTable } from '../../../components/data-table/static/static-data-table'
+import { isFixedTokenExpression } from '../lib/billing-display'
 import {
   normalizeTierLabel,
   parseTiersFromExpr,
@@ -178,6 +179,7 @@ export function DynamicPricingBreakdown({
 }: DynamicPricingBreakdownProps) {
   const { t } = useTranslation()
   const expr = billingExpr || ''
+  const fixedRates = !requestRules?.length && isFixedTokenExpression(expr)
   const currency = useSystemConfigStore((s) => s.config.currency)
 
   const { symbol, rate } = useMemo(() => {
@@ -261,11 +263,13 @@ export function DynamicPricingBreakdown({
           </span>
           <div>
             <div className='text-foreground text-base font-medium'>
-              {t('Dynamic Pricing')}
+              {fixedRates ? t('Token-based') : t('Dynamic Pricing')}
             </div>
-            <div className='text-muted-foreground text-xs'>
-              {t('Prices vary by usage tier and request conditions')}
-            </div>
+            {!fixedRates && (
+              <div className='text-muted-foreground text-xs'>
+                {t('Prices vary by usage tier and request conditions')}
+              </div>
+            )}
           </div>
         </div>
       )}
