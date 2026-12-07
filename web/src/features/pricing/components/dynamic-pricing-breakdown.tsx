@@ -21,11 +21,11 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
+import { toIntlLocale } from '@/i18n/languages'
 import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { StaticDataTable } from '../../../components/data-table/static/static-data-table'
-import { isFixedTokenExpression } from '../lib/billing-display'
 import {
   normalizeTierLabel,
   parseTiersFromExpr,
@@ -35,22 +35,18 @@ import {
   type ParsedTier,
   type TierCondition,
 } from '../lib/billing-expr'
-import {
-  MATCH_CONTAINS,
-  MATCH_EQ,
-  MATCH_EXISTS,
-  MATCH_GTE,
-  MATCH_LT,
-  MATCH_RANGE,
-  SOURCE_TIME,
-  type RequestCondition,
-  type RequestRuleGroup,
-  type RequestRuleTrace,
-} from '../lib/billing-rule-types'
+import type { RequestRuleTrace } from '../lib/billing-rule-types'
 import { BILLING_PRICING_VARS } from '../lib/billing-variables'
+import {
+  formatDynamicUnitPrice,
+  type DynamicPriceOptions,
+} from '../lib/dynamic-price'
+import { getBeijingWeekdayPeakHours } from '../lib/weekday-peak-pricing'
+import { PricingRequestRules } from './pricing-request-rules'
 
 type DynamicPricingBreakdownProps = {
   billingExpr: string | null | undefined
+  priceOptions?: DynamicPriceOptions
   /**
    * Label of the tier that fired for the current request. When provided,
    * the corresponding row is highlighted and tagged as "Matched". Used by
@@ -84,14 +80,6 @@ const OP_LABELS: Record<string, string> = {
   '>': '>',
   '>=': '≥',
 }
-const TIME_FUNC_LABELS: Record<string, string> = {
-  hour: 'Hour',
-  minute: 'Minute',
-  weekday: 'Weekday',
-  month: 'Month',
-  day: 'Day',
-}
-
 function formatTokenHint(value: string | number): string {
   const n = Number(value)
   if (!Number.isFinite(n) || n === 0) return ''
@@ -118,49 +106,6 @@ function formatConditionSummary(
     .join(' && ')
 }
 
-function describeCondition(
-  cond: RequestCondition,
-  t: (key: string) => string
-): string {
-  if (cond.source === SOURCE_TIME) {
-    const fn = t(TIME_FUNC_LABELS[cond.timeFunc] || cond.timeFunc)
-    const tz = cond.timezone || 'UTC'
-    if (cond.mode === MATCH_RANGE) {
-      return `${fn} ${cond.rangeStart}:00~${cond.rangeEnd}:00 (${tz})`
-    }
-    const opMap: Record<string, string> = {
-      [MATCH_EQ]: '=',
-      [MATCH_GTE]: '≥',
-      [MATCH_LT]: '<',
-    }
-    return `${fn} ${opMap[cond.mode] || '='} ${cond.value} (${tz})`
-  }
-  const src = cond.source === 'header' ? t('Header') : t('Body param')
-  const path = cond.path || ''
-  if (cond.mode === MATCH_EXISTS) return `${src} ${path} ${t('Exists')}`
-  if (cond.mode === MATCH_CONTAINS) {
-    return `${src} ${path} ${t('Contains')} "${cond.value}"`
-  }
-  const opMap: Record<string, string> = {
-    eq: '=',
-    gt: '>',
-    gte: '≥',
-    lt: '<',
-    lte: '≤',
-  }
-  return `${src} ${path} ${opMap[cond.mode] || '='} ${cond.value}`
-}
-
-function describeGroup(
-  group: RequestRuleGroup,
-  t: (key: string) => string
-): string {
-  const description = (group.conditions || [])
-    .map((condition) => describeCondition(condition, t))
-    .join(' && ')
-  return description || group.conditionText || ''
-}
-
 function nextOccurrenceKey(
   baseKey: string,
   occurrences: Map<string, number>
@@ -172,14 +117,14 @@ function nextOccurrenceKey(
 
 export function DynamicPricingBreakdown({
   billingExpr,
+  priceOptions,
   matchedTierLabel,
   requestRules,
   hideCacheColumns = false,
   compact = false,
 }: DynamicPricingBreakdownProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const expr = billingExpr || ''
-  const fixedRates = !requestRules?.length && isFixedTokenExpression(expr)
   const currency = useSystemConfigStore((s) => s.config.currency)
 
   const { symbol, rate } = useMemo(() => {
@@ -210,6 +155,30 @@ export function DynamicPricingBreakdown({
 
   const hasTiers = tiers.length > 0
   const hasRules = ruleGroups.length > 0
+  const hasTimeRules = ruleGroups.some((rule) =>
+    rule.conditions.some((condition) => condition.source === 'time')
+  )
+  const peakHours =
+    requestRules == null &&
+    matchedTierLabel == null &&
+    tiers.length === 1 &&
+    tiers[0].conditions.length === 0
+      ? getBeijingWeekdayPeakHours(ruleGroups)
+      : null
+  const scheduleSummary = peakHours
+    ? t(
+        'Monday to Friday, {{hours}} Beijing time, requests are billed at the standard rate (1×). All other times are half price (0.5×).',
+        {
+          hours: new Intl.ListFormat(toIntlLocale(i18n.language)).format(
+            peakHours
+          ),
+        }
+      )
+    : null
+  const formatPrice = (value: number) =>
+    priceOptions
+      ? formatDynamicUnitPrice(value, priceOptions)
+      : `${symbol}${(value * rate).toFixed(4)}`
   const normalizedMatchedTierLabel = normalizeTierLabel(
     matchedTierLabel ?? undefined
   )
@@ -251,8 +220,21 @@ export function DynamicPricingBreakdown({
       (tier) => Number(tier[v.field as string as keyof ParsedTier] || 0) > 0
     )
   })
+  const priceRows = peakHours
+    ? [
+        {
+          ...tiers[0],
+          ...Object.fromEntries(
+            visiblePriceFields.flatMap(({ field }) =>
+              field ? [[field, Number(tiers[0][field] || 0) * 2]] : []
+            )
+          ),
+          label: t('Peak price'),
+        },
+        { ...tiers[0], label: t('Off-peak price') },
+      ]
+    : tiers
   const mobileTierKeyOccurrences = new Map<string, number>()
-  const requestRuleKeyOccurrences = new Map<string, number>()
 
   return (
     <section className={cn('min-w-0', !compact && 'py-3 sm:py-4')}>
@@ -263,15 +245,22 @@ export function DynamicPricingBreakdown({
           </span>
           <div>
             <div className='text-foreground text-base font-medium'>
-              {fixedRates ? t('Token-based') : t('Dynamic Pricing')}
+              {hasTimeRules ? t('Dynamic Pricing') : t('Token-based')}
             </div>
-            {!fixedRates && (
+            {hasRules && (
               <div className='text-muted-foreground text-xs'>
-                {t('Prices vary by usage tier and request conditions')}
+                {scheduleSummary ??
+                  t('Prices vary by usage tier and request conditions')}
               </div>
             )}
           </div>
         </div>
+      )}
+
+      {compact && scheduleSummary && (
+        <p className='text-muted-foreground mb-2 text-xs leading-relaxed'>
+          {scheduleSummary}
+        </p>
       )}
 
       {hasTiers && (
@@ -283,10 +272,10 @@ export function DynamicPricingBreakdown({
                 : 'text-foreground mb-2 text-sm font-semibold'
             }
           >
-            {t('Tiered price table')}
+            {tiers.length > 1 ? t('Tiered price table') : t('Token prices')}
           </div>
           <div className='space-y-1.5 sm:hidden'>
-            {tiers.map((tier) => {
+            {priceRows.map((tier) => {
               const condSummary = formatConditionSummary(tier.conditions, t)
               const isMatched =
                 matchedTierLabel != null &&
@@ -341,9 +330,7 @@ export function DynamicPricingBreakdown({
                               compact ? 'text-xs' : 'text-sm font-semibold'
                             )}
                           >
-                            {value > 0
-                              ? `${symbol}${(value * rate).toFixed(4)}`
-                              : '-'}
+                            {value > 0 ? formatPrice(value) : '-'}
                           </div>
                         </div>
                       )
@@ -361,7 +348,7 @@ export function DynamicPricingBreakdown({
                 : 'text-sm'
             }
             headerRowClassName='hover:bg-transparent'
-            data={tiers}
+            data={priceRows}
             getRowKey={(_tier, index) => `tier-${index}`}
             getRowClassName={(tier) => {
               const isMatched =
@@ -431,7 +418,7 @@ export function DynamicPricingBreakdown({
                   )
                   return value > 0 ? (
                     <span className={cn(!compact && 'font-semibold')}>
-                      {`${symbol}${(value * rate).toFixed(4)}`}
+                      {formatPrice(value)}
                     </span>
                   ) : (
                     '-'
@@ -443,55 +430,8 @@ export function DynamicPricingBreakdown({
         </div>
       )}
 
-      {hasRules && (
-        <div>
-          <div
-            className={
-              compact
-                ? 'text-muted-foreground mb-1.5 text-xs font-medium'
-                : 'text-foreground mb-2 text-sm font-semibold'
-            }
-          >
-            {t('Conditional multipliers')}
-          </div>
-          <ul className='space-y-1.5'>
-            {ruleGroups.map((group) => {
-              const isMatched = group.matched === true
-              const rowKey = nextOccurrenceKey(
-                `${group.conditionText || JSON.stringify(group.conditions)}:${group.multiplier}`,
-                requestRuleKeyOccurrences
-              )
-              return (
-                <li
-                  key={`group-${rowKey}`}
-                  className={cn(
-                    'bg-muted/50 flex items-center justify-between gap-3 rounded-md border border-transparent px-3 py-2',
-                    isMatched && 'border-emerald-500/40 bg-emerald-500/10'
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'text-foreground break-all',
-                      compact ? 'text-xs' : 'text-sm'
-                    )}
-                  >
-                    {describeGroup(group, t)}
-                  </span>
-                  <Badge
-                    variant='secondary'
-                    className={cn(
-                      'shrink-0 bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300',
-                      isMatched &&
-                        'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-                    )}
-                  >
-                    {group.multiplier}x{isMatched && ` · ${t('Matched')}`}
-                  </Badge>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
+      {hasRules && !peakHours && (
+        <PricingRequestRules groups={ruleGroups} compact={compact} />
       )}
     </section>
   )

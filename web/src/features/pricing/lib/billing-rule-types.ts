@@ -42,7 +42,15 @@ export const MATCH_EXISTS = 'exists'
 
 export const MATCH_RANGE = 'range'
 
-export const TIME_FUNCS = ['hour', 'minute', 'weekday', 'month', 'day'] as const
+export const TIME_FUNCS = [
+  'hour',
+  'minute',
+  'weekday',
+  'month',
+  'day',
+  'request_hour',
+  'request_weekday',
+] as const
 
 export type TimeFunc = (typeof TIME_FUNCS)[number]
 

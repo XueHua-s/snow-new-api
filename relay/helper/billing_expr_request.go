@@ -18,12 +18,16 @@ func ResolveIncomingBillingExprRequestInput(c *gin.Context, info *relaycommon.Re
 			merged[k] = v
 		}
 		input.Headers = merged
+		if input.PricingAt.IsZero() {
+			input.PricingAt = info.StartTime
+		}
 		return input, nil
 	}
 
 	input := billingexpr.RequestInput{}
 	if info != nil {
 		input.Headers = cloneStringMap(info.RequestHeaders)
+		input.PricingAt = info.StartTime
 	}
 
 	bodyBytes, err := readIncomingBillingExprBody(c)
@@ -63,7 +67,8 @@ func readIncomingBillingExprBody(c *gin.Context) ([]byte, error) {
 
 func cloneRequestInput(src billingexpr.RequestInput) billingexpr.RequestInput {
 	input := billingexpr.RequestInput{
-		Headers: cloneStringMap(src.Headers),
+		Headers:   cloneStringMap(src.Headers),
+		PricingAt: src.PricingAt,
 	}
 	if len(src.Body) > 0 {
 		input.Body = append([]byte(nil), src.Body...)

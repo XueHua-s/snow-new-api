@@ -53,6 +53,10 @@ func runProgram(prog *vm.Program, requestRules []RequestRuleTrace, params TokenP
 		RequestRules: append([]RequestRuleTrace(nil), requestRules...),
 	}
 	headers := normalizeHeaders(request.Headers)
+	pricingAt := request.PricingAt
+	if pricingAt.IsZero() {
+		pricingAt = time.Now()
+	}
 
 	env := map[string]interface{}{
 		"p":     params.P,
@@ -61,6 +65,7 @@ func runProgram(prog *vm.Program, requestRules []RequestRuleTrace, params TokenP
 		"cr":    params.CR,
 		"cc":    params.CC,
 		"cc1h":  params.CC1h,
+		"cc12h": params.CC12h,
 		"img":   params.Img,
 		"img_o": params.ImgO,
 		"ai":    params.AI,
@@ -108,16 +113,18 @@ func runProgram(prog *vm.Program, requestRules []RequestRuleTrace, params TokenP
 			}
 			return strings.Contains(fmt.Sprint(source), substr)
 		},
-		"hour":    func(tz string) int { return timeInZone(tz).Hour() },
-		"minute":  func(tz string) int { return timeInZone(tz).Minute() },
-		"weekday": func(tz string) int { return int(timeInZone(tz).Weekday()) },
-		"month":   func(tz string) int { return int(timeInZone(tz).Month()) },
-		"day":     func(tz string) int { return timeInZone(tz).Day() },
-		"max":     math.Max,
-		"min":     math.Min,
-		"abs":     math.Abs,
-		"ceil":    math.Ceil,
-		"floor":   math.Floor,
+		"hour":            func(tz string) int { return timeInZone(time.Now(), tz).Hour() },
+		"minute":          func(tz string) int { return timeInZone(time.Now(), tz).Minute() },
+		"weekday":         func(tz string) int { return int(timeInZone(time.Now(), tz).Weekday()) },
+		"month":           func(tz string) int { return int(timeInZone(time.Now(), tz).Month()) },
+		"day":             func(tz string) int { return timeInZone(time.Now(), tz).Day() },
+		"request_hour":    func(tz string) int { return timeInZone(pricingAt, tz).Hour() },
+		"request_weekday": func(tz string) int { return int(timeInZone(pricingAt, tz).Weekday()) },
+		"max":             math.Max,
+		"min":             math.Min,
+		"abs":             math.Abs,
+		"ceil":            math.Ceil,
+		"floor":           math.Floor,
 	}
 
 	out, err := expr.Run(prog, env)
@@ -131,16 +138,16 @@ func runProgram(prog *vm.Program, requestRules []RequestRuleTrace, params TokenP
 	return f, trace, nil
 }
 
-func timeInZone(tz string) time.Time {
+func timeInZone(at time.Time, tz string) time.Time {
 	tz = strings.TrimSpace(tz)
 	if tz == "" {
-		return time.Now().UTC()
+		return at.UTC()
 	}
 	loc, err := time.LoadLocation(tz)
 	if err != nil {
-		return time.Now().UTC()
+		return at.UTC()
 	}
-	return time.Now().In(loc)
+	return at.In(loc)
 }
 
 func normalizeHeaders(headers map[string]string) map[string]string {

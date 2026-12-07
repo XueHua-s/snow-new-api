@@ -29,13 +29,10 @@ import { DEFAULT_TOKEN_UNIT } from '../constants'
 import {
   getDynamicDisplayGroupRatio,
   getDynamicPricingSummary,
+  getSummaryPricingGroup,
 } from '../lib/dynamic-price'
 import { parseTags } from '../lib/filters'
-import {
-  getCatalogGroups,
-  getDisplayGroupRatio,
-  isTokenBasedModel,
-} from '../lib/model-helpers'
+import { getCatalogGroups, getDisplayGroupRatio, isTokenBasedModel } from '../lib/model-helpers'
 import { formatPrice, formatRequestPrice } from '../lib/price'
 import type { PricingModel, TokenUnit } from '../types'
 import { ImageResolutionPrices } from './image-resolution-prices'
@@ -68,28 +65,29 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const modelIconKey = props.model.icon || props.model.vendor_icon
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 28) : null
   const initial = props.model.model_name?.charAt(0).toUpperCase() || '?'
-  const isDynamicPricing =
-    props.model.billing_mode === 'tiered_expr' &&
-    Boolean(props.model.billing_expr)
+  const displayGroup = getSummaryPricingGroup(props.model, props.selectedGroup)
   const hasCachedPrice = isTokenBased && props.model.cache_ratio != null
   const resolutionPricing = props.model.image_resolution_price
-  const dynamicSummary =
-    !resolutionPricing && isDynamicPricing
-      ? getDynamicPricingSummary(props.model, {
-          tokenUnit,
-          showRechargePrice,
-          priceRate,
-          usdExchangeRate,
-          groupRatioMultiplier: getDynamicDisplayGroupRatio(
-            props.model,
-            props.selectedGroup
-          ),
-        })
-      : null
+  const dynamicSummary = resolutionPricing ? null : getDynamicPricingSummary(
+    props.model,
+    {
+      tokenUnit,
+      showRechargePrice,
+      priceRate,
+      usdExchangeRate,
+      groupRatioMultiplier: getDynamicDisplayGroupRatio(
+        props.model,
+        props.selectedGroup
+      ),
+    },
+    displayGroup
+  )
 
   const bottomTags = [...endpoints.slice(0, 2), ...tags.slice(0, 2)]
   const hiddenCount =
-    Math.max(endpoints.length - 2, 0) + Math.max(tags.length - 2, 0)
+    Math.max(groups.length - 1, 0) +
+    Math.max(endpoints.length - 2, 0) +
+    Math.max(tags.length - 2, 0)
 
   const handleCopy = (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -109,6 +107,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       />
     )
   } else if (dynamicSummary) {
+
     if (dynamicSummary.isSpecialExpression) {
       priceSummary = (
         <span className='min-w-0'>
@@ -139,7 +138,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     } else {
       priceSummary = (
         <span className='text-muted-foreground text-sm'>
-          <ModelBillingModeBadge model={props.model} />
+          {t('Token prices')}
         </span>
       )
     }
@@ -267,7 +266,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           {groups.map((group) => (
             <GroupBadge key={group} group={group} size='sm' />
           ))}
-          <ModelBillingModeBadge model={props.model} />
+          <ModelBillingModeBadge model={props.model} group={displayGroup} />
         </div>
         <ModelPerfBadge perf={props.perf} className='row-span-2 self-start' />
 
@@ -277,7 +276,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               {item}
             </span>
           ))}
-          {!resolutionPricing && (isTokenBased || isDynamicPricing) && (
+          {!resolutionPricing && (isTokenBased || dynamicSummary) && (
             <span className='text-muted-foreground/50 text-xs'>
               {tokenUnitLabel}
             </span>

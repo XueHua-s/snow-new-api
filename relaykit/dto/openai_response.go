@@ -261,10 +261,33 @@ type InputTokenDetails struct {
 	// prompt_tokens_details.cache_write_tokens (Chat Completions) or
 	// input_tokens_details.cache_write_tokens (Responses). It is billed at the
 	// cache-creation price.
-	CacheWriteTokens int `json:"cache_write_tokens,omitempty"`
-	TextTokens       int `json:"text_tokens"`
-	AudioTokens      int `json:"audio_tokens"`
-	ImageTokens      int `json:"image_tokens"`
+	CacheWriteTokens        int                            `json:"cache_write_tokens,omitempty"`
+	CacheWriteTokensDetails *OpenAICacheWriteTokensDetails `json:"cache_write_tokens_details,omitempty"`
+	TextTokens              int                            `json:"text_tokens"`
+	AudioTokens             int                            `json:"audio_tokens"`
+	ImageTokens             int                            `json:"image_tokens"`
+}
+
+// OpenAICacheWriteTokensDetails reports the lifetime of actual cache writes.
+type OpenAICacheWriteTokensDetails struct {
+	TTL30mTokens *int `json:"ttl_30m_tokens,omitempty"`
+	TTL12hTokens *int `json:"ttl_12h_tokens,omitempty"`
+}
+
+// CacheCreation12hTokens returns the separately reported 12h writes only when
+// both reported buckets sum to the aggregate. The remaining cases are billed
+// at the ordinary write price.
+func (d InputTokenDetails) CacheCreation12hTokens() int {
+	details := d.CacheWriteTokensDetails
+	if details == nil || details.TTL30mTokens == nil || details.TTL12hTokens == nil {
+		return 0
+	}
+	short, long := *details.TTL30mTokens, *details.TTL12hTokens
+	total := d.CacheCreationTokensTotal()
+	if short < 0 || long < 0 || short > total || long != total-short {
+		return 0
+	}
+	return long
 }
 
 // CacheCreationTokensTotal returns the cache-write token count regardless of

@@ -75,9 +75,27 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 
 	groupRatioInfo := HandleGroupRatio(c, info)
 
-	// Check if this model uses tiered_expr billing
+	// A request retains its group overrides when an option reload or fallback
+	// happens between attempts.
+	if info.ScopedBilling == nil {
+		if expressions := billing_setting.GroupExprsForModel(info.OriginModelName); len(expressions) != 0 {
+			info.ScopedBilling = &relaycommon.ScopedBillingState{Expressions: expressions, TokenMeta: *meta}
+		}
+	}
+	if state := info.ScopedBilling; state != nil {
+		state.Group = info.UsingGroup
+		if expr, ok := state.Expressions[state.Group]; ok {
+			return modelPriceHelperTiered(c, info, promptTokens, meta, groupRatioInfo, expr, true)
+		}
+	}
+
+	info.TieredBillingSnapshot = nil
 	if billing_setting.GetBillingMode(info.OriginModelName) == billing_setting.BillingModeTieredExpr {
-		return modelPriceHelperTiered(c, info, promptTokens, meta, groupRatioInfo)
+		expr, ok := billing_setting.GetBillingExpr(info.OriginModelName)
+		if !ok {
+			return hosttypes.PriceData{}, fmt.Errorf("model %s is configured as tiered_expr but has no billing expression", info.OriginModelName)
+		}
+		return modelPriceHelperTiered(c, info, promptTokens, meta, groupRatioInfo, expr, false)
 	}
 
 	var preConsumedQuota int
@@ -260,18 +278,13 @@ func HasModelBillingConfig(modelName string) bool {
 		return true
 	}
 	if billing_setting.GetBillingMode(modelName) != billing_setting.BillingModeTieredExpr {
-		return false
+		return len(billing_setting.GroupExprsForModel(modelName)) != 0
 	}
 	expr, ok := billing_setting.GetBillingExpr(modelName)
 	return ok && strings.TrimSpace(expr) != ""
 }
 
-func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, promptTokens int, meta *types.TokenCountMeta, groupRatioInfo hosttypes.GroupRatioInfo) (hosttypes.PriceData, error) {
-	exprStr, ok := billing_setting.GetBillingExpr(info.OriginModelName)
-	if !ok {
-		return hosttypes.PriceData{}, fmt.Errorf("model %s is configured as tiered_expr but has no billing expression", info.OriginModelName)
-	}
-
+func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, promptTokens int, meta *types.TokenCountMeta, groupRatioInfo hosttypes.GroupRatioInfo, exprStr string, roundUp bool) (hosttypes.PriceData, error) {
 	estimatedCompletionTokens := meta.MaxTokens
 	if estimatedCompletionTokens == 0 && groupRatioInfo.GroupRatio != 0 {
 		estimatedCompletionTokens = defaultTieredPreConsumeMaxTokens
@@ -293,19 +306,6 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, promptT
 
 	// Expression coefficients are $/1M tokens prices; convert to quota the same way per-call billing does.
 	quotaBeforeGroup := rawCost / 1_000_000 * common.QuotaPerUnit
-	preConsumedQuota, err := billingexpr.QuotaRoundStrict(quotaBeforeGroup * groupRatioInfo.GroupRatio)
-	if err != nil {
-		return hosttypes.PriceData{}, err
-	}
-
-	freeModel := false
-	if !operation_setting.GetQuotaSetting().EnableFreeModelPreConsume {
-		if groupRatioInfo.GroupRatio == 0 {
-			preConsumedQuota = 0
-			freeModel = true
-		}
-	}
-
 	exprHash := billingexpr.ExprHashString(exprStr)
 	snapshot := &billingexpr.BillingSnapshot{
 		BillingMode:               billing_setting.BillingModeTieredExpr,
@@ -316,11 +316,17 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, promptT
 		EstimatedPromptTokens:     promptTokens,
 		EstimatedCompletionTokens: estimatedCompletionTokens,
 		EstimatedQuotaBeforeGroup: quotaBeforeGroup,
-		EstimatedQuotaAfterGroup:  preConsumedQuota,
 		EstimatedTier:             trace.MatchedTier,
 		QuotaPerUnit:              common.QuotaPerUnit,
 		ExprVersion:               billingexpr.ExprVersion(exprStr),
+		RoundUpQuota:              roundUp,
 	}
+	preConsumedQuota, clamp := snapshot.RoundQuota(quotaBeforeGroup * groupRatioInfo.GroupRatio)
+	if clamp != nil {
+		return hosttypes.PriceData{}, clamp
+	}
+	freeModel := groupRatioInfo.GroupRatio == 0 && !operation_setting.GetQuotaSetting().EnableFreeModelPreConsume
+	snapshot.EstimatedQuotaAfterGroup = preConsumedQuota
 	info.TieredBillingSnapshot = snapshot
 	info.BillingRequestInput = &requestInput
 

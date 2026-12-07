@@ -28,10 +28,18 @@ func BuildTieredTokenParams(usage *dto.Usage, isClaudeUsageSemantic bool, usedVa
 	cr := float64(usage.PromptTokensDetails.CachedTokens)
 	cc5m := float64(usage.PromptTokensDetails.CacheCreationTokensTotal())
 	cc1h := float64(0)
+	cc12h := float64(0)
 
 	if usage.UsageSemantic == "anthropic" {
-		cc1h = float64(usage.ClaudeCacheCreation1hTokens)
-		cc5m = float64(usage.ClaudeCacheCreation5mTokens)
+		shortWrite, longWrite := NormalizeCacheCreationSplit(
+			usage.PromptTokensDetails.CacheCreationTokensTotal(),
+			max(0, usage.ClaudeCacheCreation5mTokens),
+			max(0, usage.ClaudeCacheCreation1hTokens),
+		)
+		cc5m, cc1h = float64(shortWrite), float64(longWrite)
+	} else if usedVars["cc12h"] {
+		cc12h = float64(usage.PromptTokensDetails.CacheCreation12hTokens())
+		cc5m -= cc12h
 	}
 
 	img := float64(usage.PromptTokensDetails.ImageTokens)
@@ -57,6 +65,9 @@ func BuildTieredTokenParams(usage *dto.Usage, isClaudeUsageSemantic bool, usedVa
 		if usedVars["cc1h"] {
 			p -= cc1h
 		}
+		if usedVars["cc12h"] {
+			p -= cc12h
+		}
 		if usedVars["img"] {
 			p -= img
 		}
@@ -81,16 +92,17 @@ func BuildTieredTokenParams(usage *dto.Usage, isClaudeUsageSemantic bool, usedVa
 	}
 
 	return billingexpr.TokenParams{
-		P:    p,
-		C:    c,
-		Len:  inputLen,
-		CR:   cr,
-		CC:   cc5m,
-		CC1h: cc1h,
-		Img:  img,
-		ImgO: imgO,
-		AI:   ai,
-		AO:   ao,
+		P:     p,
+		C:     c,
+		Len:   inputLen,
+		CR:    cr,
+		CC:    cc5m,
+		CC1h:  cc1h,
+		CC12h: cc12h,
+		Img:   img,
+		ImgO:  imgO,
+		AI:    ai,
+		AO:    ao,
 	}
 }
 
@@ -109,9 +121,9 @@ func refreshTieredBillingGroup(relayInfo *relaycommon.RelayInfo) (*billingexpr.B
 	}
 
 	estimatedQuotaAfterGroup := snap.EstimatedQuotaBeforeGroup * groupRatio
-	estimatedQuota, err := billingexpr.QuotaRoundStrict(estimatedQuotaAfterGroup)
-	if err != nil {
-		return nil, err
+	estimatedQuota, clamp := snap.RoundQuota(estimatedQuotaAfterGroup)
+	if clamp != nil {
+		return nil, clamp
 	}
 	snap.GroupRatio = groupRatio
 	snap.EstimatedQuotaAfterGroup = estimatedQuota

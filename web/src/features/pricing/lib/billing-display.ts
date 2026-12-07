@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { QUOTA_TYPES } from '../constants'
 import type { PricingModel } from '../types'
 import { BILLING_PRICING_VARS } from './billing-variables'
-import { isDynamicPricingModel } from './dynamic-price'
+import { getBillingExpression, getSummaryPricingGroup, hasTimePricingRules } from './dynamic-price'
 import { isTokenBasedModel } from './model-helpers'
 
 const tokenVariables = new Set(BILLING_PRICING_VARS.map(({ key }) => key))
@@ -54,10 +54,13 @@ export function isFixedTokenExpression(expression: string): boolean {
 
 export function getBillingDisplayType(model: PricingModel) {
   if (model.image_resolution_price) return QUOTA_TYPES.RESOLUTION
-  if (isDynamicPricingModel(model)) {
-    return isFixedTokenExpression(model.billing_expr ?? '')
-      ? QUOTA_TYPES.TOKEN
-      : QUOTA_TYPES.DYNAMIC
+  const expression = getBillingExpression(model, getSummaryPricingGroup(model))
+  if (expression) {
+    if (hasTimePricingRules(expression)) return QUOTA_TYPES.DYNAMIC
+    if (isFixedTokenExpression(expression) || /^len\s*<=\s*\d+\s*\?/.test(expression)) {
+      return QUOTA_TYPES.TOKEN
+    }
+    return QUOTA_TYPES.DYNAMIC
   }
   return isTokenBasedModel(model) ? QUOTA_TYPES.TOKEN : QUOTA_TYPES.REQUEST
 }

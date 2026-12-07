@@ -18,6 +18,8 @@ The expression is the billing contract between the administrator and the system.
 
 5. **Version-aware** — Expressions carry a version tag (`v1:`, default when omitted). The version controls the compile environment, token normalization, and quota conversion formula, enabling future evolution without breaking existing expressions.
 
+Group-specific price overrides round the final debit upward to the smallest quota unit after the group ratio is applied. Model-wide expressions retain their existing rounding.
+
 ---
 
 ## Expression Language
@@ -35,6 +37,7 @@ Powered by [expr-lang/expr](https://github.com/expr-lang/expr). Expressions are 
 | `cr` | 缓存命中（读取）token 数 |
 | `cc` | 缓存创建 token 数（Claude 5分钟 TTL / 通用） |
 | `cc1h` | 缓存创建 token 数 — 1小时 TTL（Claude 专用） |
+| `cc12h` | 上游明确报告的 12 小时缓存创建 token 数（OpenAI 格式）。没有完整的 30 分钟和 12 小时拆分时全部按普通缓存写入计费 |
 | `img` | 图片输入 token 数 |
 | `ai` | 音频输入 token 数 |
 
@@ -82,6 +85,8 @@ Powered by [expr-lang/expr](https://github.com/expr-lang/expr). Expressions are 
 | `hour` | `hour(tz) → int` | Current hour in timezone (0-23) |
 | `minute` | `minute(tz) → int` | Current minute (0-59) |
 | `weekday` | `weekday(tz) → int` | Day of week (0=Sunday, 6=Saturday) |
+| `request_hour` | `request_hour(tz) → int` | Request arrival hour, held constant through settlement |
+| `request_weekday` | `request_weekday(tz) → int` | Request arrival weekday, held constant through settlement |
 | `month` | `month(tz) → int` | Month (1-12) |
 | `day` | `day(tz) → int` | Day of month (1-31) |
 | `max` | `max(a, b) → float64` | Math max |

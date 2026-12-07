@@ -75,6 +75,34 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.N
 	return service.PreConsumeBilling(c, priceData.QuotaToPreConsume, info)
 }
 
+// PrepareBillingForSelectedGroup re-evaluates group-specific prices before a
+// retry is sent. The existing billing session can increase its reservation
+// without releasing any quota or replacing the original funding source.
+func PrepareBillingForSelectedGroup(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
+	state := info.ScopedBilling
+	if state == nil || state.Group == info.UsingGroup {
+		return service.PrepareTieredBillingForSelectedGroup(c, info)
+	}
+	price, err := helper.ModelPriceHelper(c, info, info.GetEstimatePromptTokens(), &state.TokenMeta)
+	if err != nil {
+		return types.NewErrorWithStatusCode(err, types.ErrorCodeModelPriceError, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
+	}
+	if info.TieredBillingSnapshot != nil {
+		return service.PrepareTieredBillingForSelectedGroup(c, info)
+	}
+	if price.FreeModel {
+		return nil
+	}
+	if info.Billing == nil {
+		return service.PreConsumeBilling(c, price.QuotaToPreConsume, info)
+	}
+	if err := info.Billing.Reserve(price.QuotaToPreConsume); err != nil {
+		return types.NewError(err, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
+	}
+	info.FinalPreConsumedQuota = info.Billing.GetPreConsumedQuota()
+	return nil
+}
+
 // RefundFailedRequestBilling applies the common final-failure policy after all
 // eligible attempts have ended. A settled BillingSession never refunds again.
 func RefundFailedRequestBilling(c *gin.Context, info *relaycommon.RelayInfo, apiErr *types.NewAPIError) *types.NewAPIError {

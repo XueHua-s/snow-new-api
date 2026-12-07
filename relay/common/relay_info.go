@@ -71,6 +71,14 @@ type TokenCountMeta struct {
 	estimatePromptTokens int
 }
 
+// ScopedBillingState retains the price options used to reprice a model when
+// a retry selects a different billing group.
+type ScopedBillingState struct {
+	Expressions map[string]string
+	Group       string
+	TokenMeta   types.TokenCountMeta
+}
+
 type RelayInfo struct {
 	TokenId           int
 	TokenKey          string
@@ -158,6 +166,7 @@ type RelayInfo struct {
 	// and again before settlement. Non-nil only when billing mode is "tiered_expr".
 	TieredBillingSnapshot *billingexpr.BillingSnapshot
 	BillingRequestInput   *billingexpr.RequestInput
+	ScopedBilling         *ScopedBillingState
 
 	Request dto.Request
 

@@ -10,6 +10,9 @@ import (
 )
 
 func validateOptionValue(key string, value string) error {
+	if key == billing_setting.GroupExprOptionKey {
+		return billing_setting.ValidateGroupExprConfig(value)
+	}
 	if key == operation_setting.ToolPriceOptionKey {
 		return operation_setting.ValidateToolPricesJSON(value)
 	}
@@ -26,6 +29,9 @@ func validateOptionValue(key string, value string) error {
 }
 
 func UpdateOption(key string, value string) error {
+	if key == billing_setting.GroupExprOptionKey {
+		return UpdateOptionsBulk(map[string]string{key: value})
+	}
 	if err := validateOptionValue(key, value); err != nil {
 		return err
 	}
@@ -91,6 +97,17 @@ func updateOptionMap(key string, value string) (err error) {
 	}
 	common.OptionMapRWMutex.Lock()
 	defer common.OptionMapRWMutex.Unlock()
+	if key == billing_setting.GroupExprOptionKey {
+		if common.OptionMap[key] == value {
+			return nil
+		}
+		if err := billing_setting.LoadGroupExprConfig(value); err != nil {
+			return err
+		}
+		common.OptionMap[key] = value
+		InvalidatePricingCache()
+		return nil
+	}
 	common.OptionMap[key] = value
 
 	// 检查是否是模型配置 - 使用更规范的方式处理

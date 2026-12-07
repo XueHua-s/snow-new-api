@@ -30,13 +30,10 @@ import { DEFAULT_TOKEN_UNIT } from '../constants'
 import {
   getDynamicDisplayGroupRatio,
   getDynamicPricingSummary,
+  getSummaryPricingGroup,
 } from '../lib/dynamic-price'
 import { parseTags } from '../lib/filters'
-import {
-  getCatalogGroups,
-  getDisplayGroupRatio,
-  isTokenBasedModel,
-} from '../lib/model-helpers'
+import { getDisplayGroupRatio, isTokenBasedModel } from '../lib/model-helpers'
 import {
   formatPrice,
   formatRequestPrice,
@@ -102,7 +99,11 @@ export function usePricingColumns(
       accessorKey: 'quota_type',
       header: t('Type'),
       cell: ({ row }) => (
-        <ModelBillingModeBadge model={row.original} className='-ml-1.5' />
+        <ModelBillingModeBadge
+          model={row.original}
+          group={selectedGroup}
+          className='-ml-1.5'
+        />
       ),
       size: 110,
       enableSorting: false,
@@ -129,16 +130,20 @@ export function usePricingColumns(
             />
           )
         }
-        const dynamicSummary = getDynamicPricingSummary(model, {
-          tokenUnit,
-          showRechargePrice,
-          priceRate,
-          usdExchangeRate,
-          groupRatioMultiplier: getDynamicDisplayGroupRatio(
-            model,
-            selectedGroup
-          ),
-        })
+        const dynamicSummary = getDynamicPricingSummary(
+          model,
+          {
+            tokenUnit,
+            showRechargePrice,
+            priceRate,
+            usdExchangeRate,
+            groupRatioMultiplier: getDynamicDisplayGroupRatio(
+              model,
+              selectedGroup
+            ),
+          },
+          getSummaryPricingGroup(model, selectedGroup)
+        )
 
         if (dynamicSummary) {
           if (dynamicSummary.isSpecialExpression) {
@@ -161,7 +166,7 @@ export function usePricingColumns(
           if (primaryEntries.length === 0) {
             return (
               <span className='text-muted-foreground text-xs'>
-                <ModelBillingModeBadge model={model} />
+                {t('Token prices')}
               </span>
             )
           }
@@ -261,16 +266,20 @@ export function usePricingColumns(
         if (model.image_resolution_price) {
           return <span className='text-muted-foreground/30 text-xs'>—</span>
         }
-        const dynamicSummary = getDynamicPricingSummary(model, {
-          tokenUnit,
-          showRechargePrice,
-          priceRate,
-          usdExchangeRate,
-          groupRatioMultiplier: getDynamicDisplayGroupRatio(
-            model,
-            selectedGroup
-          ),
-        })
+        const dynamicSummary = getDynamicPricingSummary(
+          model,
+          {
+            tokenUnit,
+            showRechargePrice,
+            priceRate,
+            usdExchangeRate,
+            groupRatioMultiplier: getDynamicDisplayGroupRatio(
+              model,
+              selectedGroup
+            ),
+          },
+          getSummaryPricingGroup(model, selectedGroup)
+        )
 
         if (dynamicSummary) {
           if (dynamicSummary.isSpecialExpression) {
@@ -414,17 +423,17 @@ export function usePricingColumns(
       accessorKey: 'enable_groups',
       header: t('Groups'),
       cell: ({ row }) => {
-        const groups = getCatalogGroups(row.original)
-        if (!groups.length) return null
+        const groups = row.original.enable_groups || []
         return (
-          <div className='flex flex-wrap gap-1'>
-            {groups.map((group) => (
+          <BadgeListCell
+            items={groups.map((group) => (
               <GroupBadge key={group} group={group} size='sm' />
             ))}
-          </div>
+            tooltipClassName='max-w-[280px] p-2'
+          />
         )
       },
-      size: 210,
+      size: 130,
       enableSorting: false,
     },
   ]

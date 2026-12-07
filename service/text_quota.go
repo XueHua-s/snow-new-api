@@ -416,6 +416,9 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	}
 	if tieredBillingApplied {
 		InjectTieredBillingInfo(other, relayInfo, tieredResult)
+		if tokens := billingUsage.PromptTokensDetails.CacheCreation12hTokens(); tokens > 0 {
+			other["cache_creation_tokens_12h"] = tokens
+		}
 	}
 
 	attachQuotaSaturation(ctx, relayInfo, other)

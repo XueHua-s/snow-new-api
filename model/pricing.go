@@ -35,6 +35,7 @@ type Pricing struct {
 	SupportedEndpointTypes []constant.EndpointType `json:"supported_endpoint_types"`
 	BillingMode            string                  `json:"billing_mode,omitempty"`
 	BillingExpr            string                  `json:"billing_expr,omitempty"`
+	GroupBillingExpr       map[string]string       `json:"group_billing_expr,omitempty"`
 	PricingVersion         string                  `json:"pricing_version,omitempty"`
 }
 
@@ -404,6 +405,14 @@ func updatePricing() {
 			if expr, ok := billing_setting.GetBillingExpr(model); ok && strings.TrimSpace(expr) != "" {
 				pricing.BillingMode = billingMode
 				pricing.BillingExpr = expr
+			}
+		}
+		for group, expr := range billing_setting.GroupExprsForModel(model) {
+			if common.StringsContains(pricing.EnableGroup, group) {
+				if pricing.GroupBillingExpr == nil {
+					pricing.GroupBillingExpr = map[string]string{}
+				}
+				pricing.GroupBillingExpr[group] = expr
 			}
 		}
 		pricingMap = append(pricingMap, pricing)

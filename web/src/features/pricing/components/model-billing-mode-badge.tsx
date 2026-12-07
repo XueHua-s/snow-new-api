@@ -20,22 +20,37 @@ import { useTranslation } from 'react-i18next'
 
 import { StatusBadge, type StatusVariant } from '@/components/status-badge'
 
+import {
+  getBillingExpression,
+  getSummaryPricingGroup,
+  hasTimePricingRules,
+} from '../lib/dynamic-price'
 import { getQuotaTypeLabels, QUOTA_TYPES } from '../constants'
-import { getBillingDisplayType } from '../lib/billing-display'
+import { isTokenBasedModel } from '../lib/model-helpers'
 import type { PricingModel } from '../types'
 
 interface ModelBillingModeBadgeProps {
   model: PricingModel
+  group?: string
   className?: string
 }
 
 export function ModelBillingModeBadge(props: ModelBillingModeBadgeProps) {
   const { t } = useTranslation()
-  const type = getBillingDisplayType(props.model)
-  const label = getQuotaTypeLabels(t)[type]
+  let label = props.model.image_resolution_price
+    ? getQuotaTypeLabels(t)[QUOTA_TYPES.RESOLUTION]
+    : t('Per Request')
   let variant: StatusVariant = 'purple'
-  if (type === QUOTA_TYPES.TOKEN) variant = 'info'
-  if (type === QUOTA_TYPES.DYNAMIC) variant = 'warning'
+
+  if (!props.model.image_resolution_price && isTokenBasedModel(props.model)) {
+    label = t('Token-based')
+    variant = 'info'
+    const group = getSummaryPricingGroup(props.model, props.group)
+    if (hasTimePricingRules(getBillingExpression(props.model, group))) {
+      label = t('Dynamic Pricing')
+      variant = 'warning'
+    }
+  }
 
   return (
     <StatusBadge

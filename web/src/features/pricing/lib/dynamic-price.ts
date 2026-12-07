@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 
-import { TOKEN_UNIT_DIVISORS } from '../constants'
+import { FILTER_ALL, TOKEN_UNIT_DIVISORS } from '../constants'
 import type { PricingModel, TokenUnit } from '../types'
 import {
   parseTiersFromExpr,
@@ -27,9 +27,9 @@ import {
   type ParsedTier,
 } from './billing-expr'
 import { BILLING_PRICING_VARS, type BillingVar } from './billing-variables'
-import { getDisplayGroupRatio } from './model-helpers'
+import { getConfiguredGroupRatio, getDisplayGroupRatio } from './model-helpers'
 
-type DynamicPriceOptions = {
+export type DynamicPriceOptions = {
   tokenUnit: TokenUnit
   showRechargePrice?: boolean
   priceRate?: number
@@ -61,15 +61,53 @@ export type DynamicPricingSummary = {
 
 const PRIMARY_DYNAMIC_FIELDS = new Set(['inputPrice', 'outputPrice'])
 
-export function isDynamicPricingModel(model: PricingModel): boolean {
-  return model.billing_mode === 'tiered_expr' && Boolean(model.billing_expr)
+export function getBillingExpression(
+  model: PricingModel,
+  group?: string
+): string {
+  const override = group && model.group_billing_expr?.[group]
+  return (
+    override ||
+    (model.billing_mode === 'tiered_expr' ? model.billing_expr || '' : '')
+  )
+}
+
+export function getSummaryPricingGroup(
+  model: PricingModel,
+  selectedGroup?: string
+): string | undefined {
+  const groups = model.enable_groups ?? []
+  if (
+    selectedGroup &&
+    selectedGroup !== FILTER_ALL &&
+    groups.includes(selectedGroup)
+  ) {
+    return selectedGroup
+  }
+  if (!model.group_billing_expr) return undefined
+  const visibleGroups = groups.filter((group) =>
+    Object.hasOwn(model.group_ratio ?? {}, group)
+  )
+  return visibleGroups.includes('default') ? 'default' : visibleGroups[0]
+}
+
+export function hasTimePricingRules(expression: string): boolean {
+  const { requestRuleExpr } = splitBillingExprAndRequestRules(expression)
+  return (
+    tryParseRequestRuleExpr(requestRuleExpr)?.some((rule) =>
+      rule.conditions.some((condition) => condition.source === 'time')
+    ) ?? false
+  )
 }
 
 export function getDynamicDisplayGroupRatio(
   model: PricingModel,
   selectedGroup?: string
 ): number {
-  return getDisplayGroupRatio(model, selectedGroup)
+  const group = getSummaryPricingGroup(model, selectedGroup)
+  return group
+    ? getConfiguredGroupRatio(model.group_ratio ?? {}, group)
+    : getDisplayGroupRatio(model, selectedGroup)
 }
 
 function applyRechargeRate(
@@ -106,22 +144,6 @@ export function formatDynamicUnitPrice(
   })
 }
 
-export function getDynamicPricingTiers(model: PricingModel): ParsedTier[] {
-  if (!isDynamicPricingModel(model)) return []
-  const { billingExpr } = splitBillingExprAndRequestRules(
-    model.billing_expr || ''
-  )
-  return parseTiersFromExpr(billingExpr)
-}
-
-export function hasDynamicRequestRules(model: PricingModel): boolean {
-  if (!isDynamicPricingModel(model)) return false
-  const { requestRuleExpr } = splitBillingExprAndRequestRules(
-    model.billing_expr || ''
-  )
-  return Boolean(tryParseRequestRuleExpr(requestRuleExpr || '')?.length)
-}
-
 export function getDynamicPriceEntries(
   tier: ParsedTier | null,
   options: DynamicPriceOptions
@@ -154,20 +176,23 @@ export function getDynamicPriceEntries(
 
 export function getDynamicPricingSummary(
   model: PricingModel,
-  options: DynamicPriceOptions
+  options: DynamicPriceOptions,
+  group?: string
 ): DynamicPricingSummary | null {
-  if (!isDynamicPricingModel(model)) return null
+  const rawExpression = getBillingExpression(model, group)
+  if (!rawExpression) return null
 
-  const tiers = getDynamicPricingTiers(model)
+  const { billingExpr, requestRuleExpr } =
+    splitBillingExprAndRequestRules(rawExpression)
+  const tiers = parseTiersFromExpr(billingExpr)
   const tier = tiers[0] || null
   const entries = getDynamicPriceEntries(tier, options)
-  const rawExpression = model.billing_expr || ''
 
   return {
     tiers,
     tier,
     tierCount: tiers.length,
-    hasRequestRules: hasDynamicRequestRules(model),
+    hasRequestRules: Boolean(tryParseRequestRuleExpr(requestRuleExpr)?.length),
     isSpecialExpression: rawExpression.trim().length > 0 && tiers.length === 0,
     rawExpression,
     entries,

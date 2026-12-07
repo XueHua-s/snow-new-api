@@ -100,6 +100,15 @@ export const BILLING_VARS: BillingVar[] = [
     group: 'cache',
   },
   {
+    key: 'cc12h',
+    field: 'cacheCreate12hPrice',
+    tierField: null,
+    label: 'Cache create (12h) price',
+    shortLabel: 'Cache Write (12h)',
+    side: 'input',
+    group: 'cache',
+  },
+  {
     key: 'img',
     field: 'imagePrice',
     tierField: 'image_unit_cost',
@@ -155,10 +164,9 @@ export const BILLING_EXTRA_VARS: BillingVar[] = BILLING_VARS.filter(
   (v) => !v.isBase && !v.isConditionOnly
 )
 
-export const BILLING_CACHE_VAR_MAP = BILLING_EXTRA_VARS.map((v) => ({
-  field: v.tierField as string,
-  exprVar: v.key,
-}))
+export const BILLING_CACHE_VAR_MAP = BILLING_EXTRA_VARS.flatMap((v) =>
+  v.tierField ? [{ field: v.tierField, exprVar: v.key }] : []
+)
 
 export const BILLING_VAR_REGEX = new RegExp(
   `\\b(${BILLING_PRICING_VARS.map((v) => v.key).join('|')})\\s*\\*\\s*([\\d.eE+-]+)`,
