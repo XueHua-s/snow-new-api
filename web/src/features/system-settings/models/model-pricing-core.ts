@@ -62,6 +62,7 @@ export type ModelRatioData = {
   billingMode?: PricingMode
   billingExpr?: string
   requestRuleExpr?: string
+  imageResolutionPricing?: string
 }
 
 export type PreviewRow = {

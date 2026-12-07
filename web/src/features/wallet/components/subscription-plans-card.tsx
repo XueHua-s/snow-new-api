@@ -197,7 +197,7 @@ export function SubscriptionPlansCard({
 
                     <div className='py-2'>
                       <span className='text-primary text-2xl font-bold'>
-                        {formatLocalCurrencyAmount(price)}
+                        {formatLocalCurrencyAmount(Number(price))}
                       </span>
                     </div>
 

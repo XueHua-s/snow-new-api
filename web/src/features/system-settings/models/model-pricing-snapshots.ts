@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 import { splitBillingExprAndRequestRules } from '@/features/pricing/lib/billing-expr'
 
 import { safeJsonParse } from '../utils/json-parser'
-import { formatPricingNumber } from './pricing-format'
 
 export type ModelPricingSnapshotInput = {
   modelPrice: string
@@ -32,6 +31,7 @@ export type ModelPricingSnapshotInput = {
   audioCompletionRatio: string
   billingMode: string
   billingExpr: string
+  imageResolutionPrices: string
 }
 
 export type ModelPricingSnapshot = {
@@ -47,6 +47,7 @@ export type ModelPricingSnapshot = {
   billingMode?: string
   billingExpr?: string
   requestRuleExpr?: string
+  imageResolutionPricing?: string
   hasConflict: boolean
 }
 
@@ -67,104 +68,6 @@ export const isBasePricingUnset = (snapshot?: ModelPricingSnapshot) =>
     !hasPricingValue(snapshot.price) &&
     !hasPricingValue(snapshot.ratio))
 
-const toNumberOrNull = (value?: string) => {
-  if (!hasPricingValue(value)) return null
-  const num = Number(value)
-  return Number.isFinite(num) ? num : null
-}
-
-const ratioToPrice = (ratio?: string, denominator?: string) => {
-  const ratioNumber = toNumberOrNull(ratio)
-  const denominatorNumber = denominator ? toNumberOrNull(denominator) : 2
-  if (ratioNumber === null || denominatorNumber === null) return ''
-  return formatPricingNumber(ratioNumber * denominatorNumber)
-}
-
-export const getModeLabel = (mode?: string) => {
-  if (mode === 'per-request') return 'Per-request'
-  if (mode === 'tiered_expr') return 'Expression'
-  return 'Per-token'
-}
-
-export const getModeVariant = (
-  mode?: string
-): 'warning' | 'info' | 'success' => {
-  if (mode === 'per-request') return 'warning'
-  if (mode === 'tiered_expr') return 'info'
-  return 'success'
-}
-
-const getExpressionSummary = (
-  row: ModelPricingSnapshot,
-  t: (key: string) => string
-) => {
-  const tierCount = (row.billingExpr?.match(/tier\(/g) || []).length
-  if (tierCount > 0) {
-    return `${t('Tiered pricing')} · ${tierCount} ${t('tiers')}`
-  }
-  return t('Expression pricing')
-}
-
-export const getPriceSummary = (
-  row: ModelPricingSnapshot,
-  t: (key: string) => string,
-  symbol: string
-) => {
-  if (row.billingMode === 'tiered_expr') {
-    return getExpressionSummary(row, t)
-  }
-  if (row.billingMode === 'per-request') {
-    return row.price ? `${symbol}${row.price} / ${t('request')}` : t('Unset price')
-  }
-
-  const inputPrice = ratioToPrice(row.ratio)
-  if (!inputPrice) return t('Unset price')
-
-  const extraCount = [
-    row.completionRatio,
-    row.cacheRatio,
-    row.createCacheRatio,
-    row.imageRatio,
-    row.audioRatio,
-    row.audioCompletionRatio,
-  ].filter(hasPricingValue).length
-
-  return extraCount > 0
-    ? `${t('Input')} ${symbol}${inputPrice} · ${extraCount} ${t('extras')}`
-    : `${t('Input')} ${symbol}${inputPrice}`
-}
-
-export const getPriceDetail = (
-  row: ModelPricingSnapshot,
-  t: (key: string) => string,
-  symbol: string
-) => {
-  if (row.billingMode === 'tiered_expr') {
-    return row.requestRuleExpr
-      ? t('Includes request rules')
-      : t('Expression based')
-  }
-  if (row.billingMode === 'per-request') {
-    return t('Fixed request price')
-  }
-
-  const inputPrice = ratioToPrice(row.ratio)
-  if (!inputPrice) return t('No base input price')
-
-  const details = [
-    row.completionRatio &&
-      `${t('Output')} ${symbol}${ratioToPrice(row.completionRatio, inputPrice)}`,
-    row.cacheRatio &&
-      `${t('Cache')} ${symbol}${ratioToPrice(row.cacheRatio, inputPrice)}`,
-    row.createCacheRatio &&
-      `${t('Cache write')} ${symbol}${ratioToPrice(row.createCacheRatio, inputPrice)}`,
-  ]
-    .filter(Boolean)
-    .slice(0, 2)
-
-  return details.length > 0 ? details.join(' · ') : t('Base input price only')
-}
-
 export const buildModelSnapshots = ({
   modelPrice,
   modelRatio,
@@ -176,6 +79,7 @@ export const buildModelSnapshots = ({
   audioCompletionRatio,
   billingMode,
   billingExpr,
+  imageResolutionPrices,
 }: ModelPricingSnapshotInput): ModelPricingSnapshot[] => {
   const priceMap = safeJsonParse<Record<string, number>>(modelPrice, {
     fallback: {},
@@ -218,6 +122,11 @@ export const buildModelSnapshots = ({
     context: 'billing expression',
   })
 
+  const imageResolutionMap = safeJsonParse<Record<string, unknown>>(
+    imageResolutionPrices,
+    { fallback: {}, context: 'image resolution prices' }
+  )
+
   const modelNames = new Set([
     ...Object.keys(priceMap),
     ...Object.keys(ratioMap),
@@ -229,6 +138,7 @@ export const buildModelSnapshots = ({
     ...Object.keys(audioCompletionMap),
     ...Object.keys(billingModeMap),
     ...Object.keys(billingExprMap),
+    ...Object.keys(imageResolutionMap),
   ])
 
   return [...modelNames].map((name) => {
@@ -251,6 +161,9 @@ export const buildModelSnapshots = ({
         billingMode: 'tiered_expr',
         billingExpr: pureExpr,
         requestRuleExpr,
+        imageResolutionPricing: imageResolutionMap[name]
+          ? JSON.stringify(imageResolutionMap[name])
+          : undefined,
         price,
         ratio,
         cacheRatio: cache,
@@ -274,6 +187,9 @@ export const buildModelSnapshots = ({
       audioRatio: audio,
       audioCompletionRatio: audioCompletion,
       billingMode: price !== '' ? 'per-request' : 'per-token',
+      imageResolutionPricing: imageResolutionMap[name]
+        ? JSON.stringify(imageResolutionMap[name])
+        : undefined,
       hasConflict:
         price !== '' &&
         (ratio !== '' ||
@@ -301,5 +217,6 @@ export const getSnapshotSignature = (snapshot?: ModelPricingSnapshot) => {
     billingMode: snapshot.billingMode || 'per-token',
     billingExpr: snapshot.billingExpr || '',
     requestRuleExpr: snapshot.requestRuleExpr || '',
+    imageResolutionPricing: snapshot.imageResolutionPricing || '',
   })
 }

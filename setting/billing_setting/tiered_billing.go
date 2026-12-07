@@ -18,13 +18,15 @@ const (
 // BillingSetting is managed by config.GlobalConfig.Register.
 // DB keys: billing_setting.billing_mode, billing_setting.billing_expr
 type BillingSetting struct {
-	BillingMode map[string]string `json:"billing_mode"`
-	BillingExpr map[string]string `json:"billing_expr"`
+	BillingMode           map[string]string           `json:"billing_mode"`
+	BillingExpr           map[string]string           `json:"billing_expr"`
+	ImageResolutionPrices ImageResolutionPricesConfig `json:"image_resolution_prices"`
 }
 
 var billingSetting = BillingSetting{
-	BillingMode: make(map[string]string),
-	BillingExpr: make(map[string]string),
+	BillingMode:           make(map[string]string),
+	BillingExpr:           make(map[string]string),
+	ImageResolutionPrices: make(ImageResolutionPricesConfig),
 }
 
 func init() {

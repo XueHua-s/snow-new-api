@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+
 import { useTranslation } from 'react-i18next'
 
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
@@ -32,6 +33,8 @@ function formatRatio(ratio: number | undefined): string {
   if (ratio == null) return '-'
   return ratio.toFixed(4)
 }
+
+export { TokenBreakdown } from './log-token-breakdown'
 
 export function BillingBreakdown(props: {
   log: UsageLog
@@ -50,7 +53,47 @@ export function BillingBreakdown(props: {
   const fmtPrice = (usd: number) => formatBillingCurrencyFromUSD(usd, priceOpts)
   const baseInputUSD = other.model_ratio != null ? other.model_ratio * 2.0 : 0
 
-  if (isTieredExpr) {
+  if (other.billing_mode === 'image_resolution') {
+    rows.push({
+      label: t('Billing Mode'),
+      value: t('Image resolution pricing'),
+    })
+    if (other.image_resolution) {
+      rows.push(
+        {
+          label: t('Requested images'),
+          value: String(other.image_resolution.requested_count),
+        },
+        {
+          label: t('Generated images'),
+          value: String(other.image_resolution.actual_count),
+        }
+      )
+      for (const [index, image] of (
+        other.image_resolution.images ?? []
+      ).entries()) {
+        const details = [fmtPrice(image.unit_price)]
+        if (image.width && image.height) {
+          details.unshift(`${image.width} × ${image.height}`)
+        }
+        switch (image.fallback_reason) {
+          case 'url_only':
+            details.push(t('URL only'))
+            break
+          case 'unreadable_dimensions':
+            details.push(t('Unreadable dimensions'))
+            break
+          case 'unpriced_resolution':
+            details.push(t('Unpriced resolution'))
+            break
+        }
+        rows.push({
+          label: `${t('Image')} ${index + 1}`,
+          value: details.join(' · '),
+        })
+      }
+    }
+  } else if (isTieredExpr) {
     rows.push({
       label: t('Billing Mode'),
       value: t('Dynamic Pricing'),
@@ -214,72 +257,6 @@ export function BillingBreakdown(props: {
 
   return (
     <DetailSection label={t('Billing Details')}>
-      {rows.map((row) => (
-        <DetailRow key={row.label} label={row.label} value={row.value} mono />
-      ))}
-    </DetailSection>
-  )
-}
-
-export function TokenBreakdown(props: { log: UsageLog; other: LogOtherData }) {
-  const { t } = useTranslation()
-  const { log, other } = props
-
-  const promptTokens = log.prompt_tokens || 0
-  const completionTokens = log.completion_tokens || 0
-  const cacheRead = other.cache_tokens || 0
-  const cacheWrite = other.cache_creation_tokens || 0
-  const cacheWrite5m = other.cache_creation_tokens_5m || 0
-  const cacheWrite1h = other.cache_creation_tokens_1h || 0
-  const hasTokens = promptTokens > 0 || completionTokens > 0
-
-  if (!hasTokens) return null
-
-  const rows: Array<{ label: string; value: string }> = []
-
-  rows.push({ label: t('Input Tokens'), value: promptTokens.toLocaleString() })
-  rows.push({
-    label: t('Output Tokens'),
-    value: completionTokens.toLocaleString(),
-  })
-
-  if (cacheRead > 0) {
-    rows.push({
-      label: t('Cache Read'),
-      value: cacheRead.toLocaleString(),
-    })
-  }
-
-  if (cacheWrite > 0 && cacheWrite5m === 0 && cacheWrite1h === 0) {
-    rows.push({
-      label: t('Cache Write'),
-      value: cacheWrite.toLocaleString(),
-    })
-  }
-
-  if (cacheWrite5m > 0) {
-    rows.push({
-      label: t('Cache Write (5m)'),
-      value: cacheWrite5m.toLocaleString(),
-    })
-  }
-
-  if (cacheWrite1h > 0) {
-    rows.push({
-      label: t('Cache Write (1h)'),
-      value: cacheWrite1h.toLocaleString(),
-    })
-  }
-
-  if (other.image && other.image_output) {
-    rows.push({
-      label: t('Image Tokens'),
-      value: other.image_output.toLocaleString(),
-    })
-  }
-
-  return (
-    <DetailSection label={t('Token Breakdown')}>
       {rows.map((row) => (
         <DetailRow key={row.label} label={row.label} value={row.value} mono />
       ))}

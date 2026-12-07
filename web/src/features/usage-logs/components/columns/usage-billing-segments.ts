@@ -114,6 +114,18 @@ function buildTypeDetailSegments(
 
   if (!other) return []
 
+  if (other.billing_mode === 'image_resolution') {
+    const images = other.image_resolution
+    const segments: DetailSegment[] = [{ text: t('Image resolution pricing') }]
+    if (images) {
+      segments.push({
+        text: `${t('Generated images')} ${images.actual_count}`,
+        muted: true,
+      })
+    }
+    return segments
+  }
+
   const segments: DetailSegment[] = []
 
   const priceOpts = { digitsLarge: 4, digitsSmall: 6, abbreviate: false }
