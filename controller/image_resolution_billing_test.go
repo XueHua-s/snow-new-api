@@ -70,8 +70,10 @@ func TestImageResolutionBillingHTTP(t *testing.T) {
 	t.Run("concurrent reservations cannot overspend", testImageResolutionConcurrentReservation)
 	t.Run("empty result settles at zero", testImageResolutionEmptyResult)
 	t.Run("extra returned images increase settlement", testImageResolutionOverreturn)
+	t.Run("extra returned images require supplemental quota", testImageResolutionUnfundedOverreturn)
 	t.Run("failed response releases reservation", testImageResolutionFailureRefund)
 	t.Run("retry reserves final overridden count", testImageResolutionRetry)
+	t.Run("auto-group retry requires supplemental quota before upstream", testImageResolutionUnfundedRetry)
 	t.Run("disabled uses legacy fixed price", testImageResolutionDisabled)
 }
 

@@ -94,18 +94,5 @@ func reserveImageResolutionBilling(c *gin.Context, info *relaycommon.RelayInfo, 
 	if quota < 0 {
 		return invalidImageBillingRequest(errors.New("invalid quota conversion for image resolution billing"))
 	}
-	if quota == 0 {
-		return nil
-	}
-	if info.Billing == nil {
-		return service.PreConsumeBilling(c, quota, info)
-	}
-	if err := info.Billing.Reserve(quota); err != nil {
-		var apiErr *types.NewAPIError
-		if errors.As(err, &apiErr) {
-			return apiErr
-		}
-		return types.NewError(err, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
-	}
-	return nil
+	return service.ReserveImageResolutionQuota(c, info, quota)
 }

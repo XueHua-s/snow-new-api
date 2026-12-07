@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -25,6 +26,24 @@ type ImageResolutionSettlement struct {
 	RequestedCount int                    `json:"requested_count"`
 	ActualCount    int                    `json:"actual_count"`
 	Images         []ImageResolutionImage `json:"images,omitempty"`
+}
+
+// ReserveImageResolutionQuota secures the total quota for the current quote or actual output.
+func ReserveImageResolutionQuota(c *gin.Context, info *relaycommon.RelayInfo, quota int) *types.NewAPIError {
+	if quota == 0 {
+		return nil
+	}
+	if info.Billing == nil {
+		return PreConsumeBillingWithPolicy(c, quota, info, true)
+	}
+	if err := info.Billing.Reserve(quota); err != nil {
+		var apiErr *types.NewAPIError
+		if errors.As(err, &apiErr) {
+			return apiErr
+		}
+		return types.NewError(err, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
+	}
+	return nil
 }
 
 // SettleImageResolutionBilling settles the frozen image-resolution reservation and
@@ -54,10 +73,8 @@ func SettleImageResolutionBilling(c *gin.Context, info *relaycommon.RelayInfo, r
 		}
 		return types.NewErrorWithStatusCode(fmt.Errorf("invalid image resolution quota"), types.ErrorCodeModelPriceError, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
 	}
-	if quota > 0 && info.Billing == nil {
-		if apiErr := PreConsumeBillingWithPolicy(c, quota, info, true); apiErr != nil {
-			return apiErr
-		}
+	if apiErr := ReserveImageResolutionQuota(c, info, quota); apiErr != nil {
+		return apiErr
 	}
 	if err := SettleBilling(c, info, quota); err != nil {
 		return types.NewErrorWithStatusCode(err, types.ErrorCodeUpdateDataError, http.StatusBadGateway, types.ErrOptionWithSkipRetry())
