@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Bird, Clock3, ImageOff, Timer } from 'lucide-react'
+import { Bird, Clock3, Timer } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { toIntlLocale } from '@/i18n/languages'
 import { api } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 const families = [
@@ -45,63 +46,61 @@ const effortLabels: Record<NonNullable<PelicanResult['effort']>, string> = {
 function PelicanArtwork(props: {
   result: PelicanResult
   label: string
-  refreshedAt: number
   expanded?: boolean
+  paused?: boolean
 }) {
-  const { t } = useTranslation()
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const [failedAt, setFailedAt] = useState(0)
-  const unavailable = failedAt === props.refreshedAt
-  const source = `/api/pelican-showcase/preview/${props.result.preview_id}`
+  const viewport = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(false)
+  const [scale, setScale] = useState(0)
 
   useEffect(() => {
-    const video = videoRef.current
-    if (!video || unavailable || props.expanded) return
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        if (!video.getAttribute('src')) video.src = source
-        if (!reducedMotion.matches) void video.play().catch(() => {})
-      } else {
-        video.pause()
-      }
-    })
-    observer.observe(video)
-    return () => {
-      observer.disconnect()
-      video.pause()
-    }
-  }, [props.expanded, source, unavailable])
+    const element = viewport.current
+    if (!element) return
 
-  if (unavailable) {
-    return (
-      <span className='text-muted-foreground flex h-full items-center justify-center gap-2 text-sm'>
-        <ImageOff className='size-4' />
-        {t('Pelican preview unavailable')}
-      </span>
-    )
-  }
+    const resize = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setScale(Math.min(width / 1024, height / 768))
+    })
+    resize.observe(element)
+
+    const visibility = new IntersectionObserver(([entry]) => {
+      setVisible(entry.isIntersecting)
+    })
+    visibility.observe(element)
+
+    return () => {
+      resize.disconnect()
+      visibility.disconnect()
+    }
+  }, [])
 
   return (
-    <video
-      ref={videoRef}
-      className='h-full w-full rounded-md object-contain'
-      aria-label={props.label}
-      src={props.expanded ? source : undefined}
-      preload='metadata'
-      muted
-      playsInline
-      loop
-      controls={props.expanded}
-      autoPlay={props.expanded}
-      onError={() => setFailedAt(props.refreshedAt)}
-    />
+    <div ref={viewport} className='relative h-full w-full overflow-clip'>
+      {visible && scale > 0 && !props.paused && (
+        <iframe
+          className={cn(
+            'absolute top-1/2 left-1/2 block origin-top-left border-0',
+            !props.expanded && 'pointer-events-none'
+          )}
+          style={{
+            width: 1024,
+            height: 768,
+            transform: `translate(${-512 * scale}px, ${-384 * scale}px) scale(${scale})`,
+          }}
+          src={`/api/pelican-showcase/artwork/${props.result.preview_id}`}
+          title={props.label}
+          sandbox='allow-scripts'
+          referrerPolicy='no-referrer'
+          tabIndex={props.expanded ? undefined : -1}
+          aria-hidden={props.expanded ? undefined : true}
+        />
+      )}
+    </div>
   )
 }
 
 function PelicanCard(props: {
   result: PelicanResult
-  refreshedAt: number
   dateFormat: Intl.DateTimeFormat
   latencyFormat: Intl.NumberFormat
 }) {
@@ -109,29 +108,21 @@ function PelicanCard(props: {
   const result = props.result
   const label = `${result.model} · ${t('Pelican artwork preview')}`
   const time = props.dateFormat.format(new Date(result.generated_at))
+  const [expanded, setExpanded] = useState(false)
 
   return (
     <article className='bg-card overflow-hidden rounded-xl border shadow-xs'>
-      <Dialog>
+      <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogTrigger
           aria-label={label}
           className='bg-muted/60 hover:bg-muted focus-visible:ring-ring block aspect-[4/3] w-full cursor-zoom-in overflow-hidden border-b p-2 focus-visible:ring-2 focus-visible:ring-inset'
         >
-          <PelicanArtwork
-            result={result}
-            label={label}
-            refreshedAt={props.refreshedAt}
-          />
+          <PelicanArtwork result={result} label={label} paused={expanded} />
         </DialogTrigger>
         <DialogContent className='sm:max-w-3xl'>
           <DialogTitle>{label}</DialogTitle>
           <div className='bg-muted/60 h-[min(65svh,600px)] rounded-lg p-3'>
-            <PelicanArtwork
-              result={result}
-              label={label}
-              refreshedAt={props.refreshedAt}
-              expanded
-            />
+            <PelicanArtwork result={result} label={label} expanded />
           </div>
         </DialogContent>
       </Dialog>
@@ -246,7 +237,6 @@ function PelicanGallery() {
                   <PelicanCard
                     key={result.preview_id}
                     result={result}
-                    refreshedAt={query.dataUpdatedAt}
                     dateFormat={dateFormat}
                     latencyFormat={latencyFormat}
                   />

@@ -11,15 +11,33 @@ describe('Pelican showcase localization', () => {
     vi.stubGlobal(
       'IntersectionObserver',
       class {
-        observe() {}
+        constructor(private readonly callback: IntersectionObserverCallback) {}
+        observe() {
+          this.callback(
+            [{ isIntersecting: true } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver
+          )
+        }
         disconnect() {}
       }
     )
     vi.stubGlobal(
-      'matchMedia',
-      vi.fn(() => ({ matches: false }))
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe() {
+          this.callback(
+            [
+              {
+                contentRect: { width: 320, height: 240 },
+              } as ResizeObserverEntry,
+            ],
+            this as unknown as ResizeObserver
+          )
+        }
+        disconnect() {}
+      }
     )
-    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
   })
   afterEach(() => {
     cleanup()
@@ -70,9 +88,13 @@ describe('Pelican showcase localization', () => {
     expect(screen.getByText(/极高|極高|Very High/)).toBeVisible()
     expect(screen.getByText(/北京时间|北京時間|Beijing time/)).toBeVisible()
     expect(screen.getByText(/耗时|Duration/)).toBeVisible()
-    expect(
-      screen.getByLabelText(/gpt-6.2-sol.*preview/i, { selector: 'video' })
-    ).toHaveProperty('tagName', 'VIDEO')
+    const frame = screen.getByTitle(/gpt-6.2-sol.*preview/i)
+    expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
+    expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer')
+    expect(frame).toHaveAttribute(
+      'src',
+      '/api/pelican-showcase/artwork/36fc023f07c80ea224d07ba5e947b7638'
+    )
     expect(
       screen.getByRole('button', { name: /gpt-6.2-sol.*preview/i })
     ).toBeVisible()
