@@ -18,10 +18,13 @@ MAX_VIDEO = 4 << 20
 SENSITIVE = re.compile(
     r"\b(?:sk-(?:ant-)?[a-z0-9_-]{16,}|bearer\s+[a-z0-9_-]{16,}|"
     r"tosky|necoapi|moerouter|sbbbbbbbbb\.xyz|"
-    r"sub2api(?::[0-9]+|\.[a-z0-9.-]+)|snow-(?:pool|newapi)-[a-z0-9.-]+)\b",
+    r"sub2api(?::[0-9]+|\.[a-z0-9.-]+)|snow-(?:pool|newapi)-[a-z0-9.-]+|[0-9a-f]{24,})\b",
     re.IGNORECASE,
 )
 CONTAINER = "snow-pelican-renderer-job"
+NETWORK_URL = re.compile(
+    r"""(?i)\b(?:https?|wss?|ftp)://(?!www\.w3\.org/(?:2000/svg|1999/xlink|1999/xhtml))[^\s"'<>()]+"""
+)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -79,7 +82,7 @@ def refresh(root):
                 continue
             artwork = request(f"/items/{item_id}", key)
             raw = artwork.get("response_text", "")
-            if artwork["id"] != item_id or not raw or key in raw or SENSITIVE.search(raw):
+            if artwork["id"] != item_id or not raw or key in raw or SENSITIVE.search(raw) or NETWORK_URL.search(raw):
                 continue
             if any(name in raw.casefold() for name in private):
                 continue
@@ -116,8 +119,10 @@ def refresh(root):
                 os.replace(staged, media / video.name)
 
     keep = {preview_ref(key, item["id"]) for item in items}
-    for file in media.glob("*.webm"):
-        if re.fullmatch(r"[a-f0-9]{32}", file.stem) and file.stem not in keep:
+    for file in media.iterdir():
+        if file.is_symlink() or not file.is_file() or not re.fullmatch(r"[a-f0-9]{32}\.webm", file.name):
+            file.unlink(missing_ok=True)
+        elif file.stem not in keep:
             file.unlink(missing_ok=True)
 
 
