@@ -210,7 +210,10 @@ var (
 	pelicanSafeImage = regexp.MustCompile(`(?i)^data:image/(?:png|jpeg|gif|webp|svg\+xml);base64,[a-z0-9+/=\s]+$`)
 	pelicanCSSURL    = regexp.MustCompile(`(?i)url\(\s*['"]?([^'")\s]+)['"]?\s*\)`)
 	pelicanCSSImport = regexp.MustCompile(`(?i)@import\s+[^;]+;`)
+	pelicanDataValue = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._:#(),%+-]{0,127}$`)
 )
+
+const pelicanStorageBootstrap = `(()=>{const memory=new Map();const storage={getItem:key=>memory.has(String(key))?memory.get(String(key)):null,setItem:(key,value)=>memory.set(String(key),String(value)),removeItem:key=>memory.delete(String(key)),clear:()=>memory.clear(),key:index=>Array.from(memory.keys())[index]??null};try{Object.defineProperty(window,"localStorage",{value:storage,configurable:false})}catch{}try{Object.defineProperty(window,"sessionStorage",{value:storage,configurable:false})}catch{}})();`
 
 // pelicanArtworkHTML retains artwork styles and inline animation code while
 // constraining every document to a network-isolated, script sandbox.
@@ -279,6 +282,11 @@ func pelicanArtworkHTML(raw string) []byte {
 		Data:       "style",
 		FirstChild: &html.Node{Type: html.TextNode, Data: "html,body{margin:0;min-width:100%;min-height:100%;overflow:hidden}body{width:100vw;height:100vh}svg{max-width:100%;max-height:100%}"},
 	})
+	body.InsertBefore(&html.Node{
+		Type:       html.ElementNode,
+		Data:       "script",
+		FirstChild: &html.Node{Type: html.TextNode, Data: pelicanStorageBootstrap},
+	}, body.FirstChild)
 	root := &html.Node{Type: html.ElementNode, Data: "html"}
 	root.AppendChild(head)
 	root.AppendChild(body)
@@ -366,8 +374,14 @@ func appendPelicanNodes(destination, source *html.Node) {
 			}
 			key := strings.ToLower(attribute.Key)
 			value := strings.TrimSpace(attribute.Val)
-			if strings.HasPrefix(key, "on") || strings.HasPrefix(key, "data-") || key == "srcdoc" || key == "srcset" || key == "xmlns" ||
+			if strings.HasPrefix(key, "on") || key == "srcdoc" || key == "srcset" || key == "xmlns" ||
 				key == "nonce" || key == "integrity" || key == "form" || key == "action" {
+				continue
+			}
+			if strings.HasPrefix(key, "data-") && (!pelicanDataValue.MatchString(value) ||
+				strings.Contains(value, "://") || strings.Contains(value, "sk-") ||
+				strings.Contains(strings.ToLower(key), "key") || strings.Contains(strings.ToLower(key), "account") ||
+				strings.Contains(strings.ToLower(key), "provider") || strings.Contains(strings.ToLower(key), "group")) {
 				continue
 			}
 			if key == "href" || key == "xlink:href" {
@@ -392,6 +406,7 @@ func appendPelicanNodes(destination, source *html.Node) {
 			}
 			if key != "id" && key != "class" && key != "style" && key != "src" &&
 				!pelicanSVGGeometry[key] &&
+				!strings.HasPrefix(key, "data-") &&
 				!strings.HasPrefix(key, "aria-") && key != "preserveaspectratio" &&
 				key != "fill" && key != "stroke" && key != "stop-color" &&
 				key != "fill-rule" && key != "clip-rule" && key != "clip-path" &&
