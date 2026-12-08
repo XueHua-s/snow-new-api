@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import { toIntlLocale } from '@/i18n/languages'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -144,11 +145,12 @@ function PelicanGallery() {
     )
   }
 
-  const dateFormat = new Intl.DateTimeFormat(i18n.language, {
+  const locale = toIntlLocale(i18n.language)
+  const dateFormat = new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
   })
-  const latencyFormat = new Intl.NumberFormat(i18n.language, {
+  const latencyFormat = new Intl.NumberFormat(locale, {
     style: 'unit',
     unit: 'second',
     maximumFractionDigits: 1,
