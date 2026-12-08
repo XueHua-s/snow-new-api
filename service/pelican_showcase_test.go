@@ -2,74 +2,61 @@ package service
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-func TestPelicanShowcasePublicFieldsAndPreview(t *testing.T) {
+func TestPelicanShowcasePublishesCatalogMetadataAndReviewedMedia(t *testing.T) {
 	const privateGroup = "snow-pool-default-gemini-provider-ultra-g41-0.9x"
 	const accessKey = "fixture-service-key"
+	const date = "2026-12-08T03:02:01Z"
 	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		if request.Header.Get("Authorization") != "Bearer "+accessKey {
-			t.Error("missing server-side authorization")
-		}
-		switch request.URL.Path {
-		case pelicanSourcePath:
-			w.Write([]byte(`{"code":0,"data":{"enabled":true,"groups":[{"name":"` + privateGroup + `","id":987,"items":[{"id":123,"model_id":"gemini-example","reasoning_effort":"high","latency_ms":1234,"generated_at":"2026-12-08T03:02:01Z"},{"id":124,"model_id":"private-model","generated_at":"2026-12-08T03:02:01Z"}]}]}}`))
-		case pelicanSourcePath + "/items/123":
-			w.Write([]byte(`{"code":0,"data":{"id":123,"response_text":"<svg viewBox='0 0 100 100'><title>` + privateGroup + `</title><defs><linearGradient id='` + privateGroup + `'><stop offset='0%' stop-color='#ffccaa'/></linearGradient></defs><circle cx='50' cy='50' r='40' fill='url(#` + privateGroup + `)'/></svg>"}}`))
-		default:
-			t.Error("unexpected source path", request.URL.Path)
-			w.WriteHeader(404)
-		}
+		assert.Equal(t, "Bearer "+accessKey, request.Header.Get("Authorization"))
+		assert.Equal(t, pelicanSourcePath, request.URL.Path, "public previews must never fetch raw artwork")
+		_, _ = io.WriteString(w, `{"code":0,"data":{"enabled":true,"groups":[{"name":"`+privateGroup+`","id":987,"items":[{"id":123,"model_id":"gemini-example","reasoning_effort":"high","latency_ms":1234,"generated_at":"`+date+`"},{"id":124,"model_id":"gpt-private-account-route","generated_at":"`+date+`"}]}]}}`)
 	}))
 	defer origin.Close()
 	source, err := url.Parse(origin.URL)
-	if err != nil {
-		t.Fatal(err)
+	require.NoError(t, err)
+	feed := &pelicanShowcase{
+		source: source, key: accessKey, client: *origin.Client(), media: t.TempDir(),
+		models: func() map[string]struct{} { return map[string]struct{}{"gemini-example": {}} },
 	}
-	feed := &pelicanShowcase{source: source, key: accessKey, client: *origin.Client()}
-	snapshot, err := feed.snapshot(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(snapshot.results) != 1 || snapshot.results[0].Family != "gemini" || snapshot.results[0].Model != "gemini-example" || snapshot.results[0].Effort != "high" {
-		t.Fatalf("unexpected showcase results: %+v", snapshot.results)
-	}
-	ref := snapshot.results[0].PreviewID
-	artwork, err := feed.preview(context.Background(), ref)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.HasPrefix(string(artwork), "<!doctype html>") {
-		t.Fatalf("invalid artwork document: %s", artwork)
-	}
-	for _, private := range []string{privateGroup, "internal", "<title", "<text"} {
-		if strings.Contains(string(artwork), private) {
-			t.Errorf("preview includes %s", private)
-		}
-	}
-	if !strings.Contains(string(artwork), "<circle") || !strings.Contains(string(artwork), "Content-Security-Policy") {
-		t.Errorf("preview lost drawing: %s", artwork)
-	}
-	if _, err = feed.preview(context.Background(), "123"); err != ErrPelicanPreviewNotFound {
-		t.Errorf("expected opaque preview ID check, got %v", err)
-	}
-}
+	ctx := context.Background()
+	snapshot, err := feed.snapshot(ctx)
+	require.NoError(t, err)
+	require.Len(t, snapshot.results, 1, "hide model-like values outside the public catalog")
+	result := snapshot.results[0]
+	assert.Equal(t, "gemini", result.Family)
+	assert.Equal(t, "gemini-example", result.Model)
+	assert.Equal(t, "high", result.Effort)
+	assert.EqualValues(t, 1234, result.LatencyMS)
+	assert.Equal(t, date, result.GeneratedAt.Format("2006-01-02T15:04:05Z"))
+	assert.Regexp(t, "^[a-f0-9]{32}$", result.PreviewID)
 
-func TestPelicanArtworkHTMLKeepsAnimationInsideSandbox(t *testing.T) {
-	raw := `<!doctype html><html><head><style>@keyframes drift { from { transform: translateX(0px) } to { transform: translateX(10px) } } .bird { animation: drift 2s infinite } </style></head><body><svg viewBox="0 0 100 100"><circle class="bird" cx="50" cy="50" r="20"/></svg><script>requestAnimationFrame(() => document.querySelector('.bird').setAttribute('data-frame', '1'))</script><script src="https://example.invalid/evil.js"></script></body></html>`
-	result := pelicanArtworkHTML(raw)
-	text := string(result)
-	for _, expected := range []string{"@keyframes drift", "animation: drift", "<script>", "requestAnimationFrame", "sandbox allow-scripts"} {
-		if !strings.Contains(text, expected) {
-			t.Errorf("animated artwork lost %s: %s", expected, text)
-		}
-	}
-	if strings.Contains(text, "evil.js") || strings.Contains(text, "connect-src &#39;none&#39;") == false {
-		t.Errorf("unsafe artwork content escaped isolation: %s", text)
-	}
+	_, err = feed.preview(ctx, "123")
+	require.ErrorIs(t, err, ErrPelicanPreviewNotFound)
+	_, err = feed.preview(ctx, result.PreviewID)
+	require.ErrorIs(t, err, ErrPelicanPreviewNotFound)
+	filename := filepath.Join(feed.media, result.PreviewID+".webm")
+	require.NoError(t, os.WriteFile(filename, []byte("<script></script>"), 0o600))
+	_, err = feed.preview(ctx, result.PreviewID)
+	require.ErrorIs(t, err, ErrPelicanPreviewNotFound)
+
+	webm := []byte{0x1a, 0x45, 0xdf, 0xa3, 0x01}
+	require.NoError(t, os.WriteFile(filename, webm, 0o600))
+	file, err := feed.preview(ctx, result.PreviewID)
+	require.NoError(t, err)
+	defer file.Close()
+	contents, err := io.ReadAll(file)
+	require.NoError(t, err)
+	assert.Equal(t, webm, contents)
 }

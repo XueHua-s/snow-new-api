@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -18,12 +19,14 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
 	"golang.org/x/sync/singleflight"
 )
 
 const pelicanSourcePath = "/api/v1/public/pelican-showcase"
 const pelicanShowcaseTTL = 60 * time.Second
 const pelicanSourceLimit = 512 << 10
+const pelicanMediaLimit = 4 << 20
 
 var ErrPelicanPreviewNotFound = errors.New("pelican preview unavailable")
 
@@ -44,7 +47,6 @@ type pelicanSourceResult struct {
 	Effort      string    `json:"reasoning_effort"`
 	LatencyMS   int64     `json:"latency_ms"`
 	GeneratedAt time.Time `json:"generated_at"`
-	Response    string    `json:"response_text"`
 }
 
 type pelicanManifest struct {
@@ -55,15 +57,16 @@ type pelicanManifest struct {
 }
 
 type pelicanSnapshot struct {
-	expires  time.Time
-	results  []PelicanResult
-	ids      map[string]int64
-	previews map[string][]byte
+	expires time.Time
+	results []PelicanResult
+	ids     map[string]struct{}
 }
 
 type pelicanShowcase struct {
 	source *url.URL
 	key    string
+	media  string
+	models func() map[string]struct{}
 	client http.Client
 	mu     sync.Mutex
 	cache  *pelicanSnapshot
@@ -80,6 +83,8 @@ var newAPIPelican = sync.OnceValue(func() *pelicanShowcase {
 	return &pelicanShowcase{
 		source: source,
 		key:    key,
+		media:  os.Getenv("PELICAN_SHOWCASE_MEDIA_DIR"),
+		models: publicPelicanModels,
 		client: http.Client{
 			Timeout: 5 * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -101,7 +106,7 @@ func PelicanShowcaseResults(ctx context.Context) ([]PelicanResult, error) {
 	return snapshot.results, nil
 }
 
-func PelicanShowcasePreview(ctx context.Context, ref string) ([]byte, error) {
+func PelicanShowcasePreview(ctx context.Context, ref string) (*os.File, error) {
 	feed := newAPIPelican()
 	if feed == nil {
 		return nil, ErrPelicanPreviewNotFound
@@ -143,6 +148,20 @@ func (p *pelicanShowcase) fetch(path string, dest any) error {
 	return nil
 }
 
+func publicPelicanModels() map[string]struct{} {
+	groups := GetUserUsableGroups("")
+	models := make(map[string]struct{})
+	for _, price := range model.GetPricing() {
+		for _, group := range price.EnableGroup {
+			if _, public := groups[group]; public || group == "all" {
+				models[price.ModelName] = struct{}{}
+				break
+			}
+		}
+	}
+	return models
+}
+
 func publicPelicanFamily(model string) string {
 	family, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(model)), "-")
 	switch family {
@@ -174,19 +193,12 @@ func (p *pelicanShowcase) snapshot(ctx context.Context) (*pelicanSnapshot, error
 		}
 		snapshot := &pelicanSnapshot{
 			expires: time.Now().Add(pelicanShowcaseTTL), results: []PelicanResult{},
-			ids: make(map[string]int64), previews: make(map[string][]byte),
+			ids: make(map[string]struct{}),
 		}
 		if manifest.Enabled {
-			snapshot.collect(manifest, p.key)
+			snapshot.collect(manifest, p.key, p.models())
 		}
 		p.mu.Lock()
-		if previous != nil {
-			for ref := range snapshot.ids {
-				if svg, ok := previous.previews[ref]; ok {
-					snapshot.previews[ref] = svg
-				}
-			}
-		}
 		p.cache = snapshot
 		p.mu.Unlock()
 		return snapshot, nil
@@ -202,7 +214,7 @@ func (p *pelicanShowcase) snapshot(ctx context.Context) (*pelicanSnapshot, error
 	}
 }
 
-func (s *pelicanSnapshot) collect(manifest pelicanManifest, key string) {
+func (s *pelicanSnapshot) collect(manifest pelicanManifest, key string, models map[string]struct{}) {
 	var items []pelicanSourceResult
 	for _, group := range manifest.Groups {
 		items = append(items, group.Items...)
@@ -214,11 +226,12 @@ func (s *pelicanSnapshot) collect(manifest pelicanManifest, key string) {
 	for _, item := range items {
 		family := publicPelicanFamily(item.ModelID)
 		modelName := strings.TrimSpace(item.ModelID)
-		if family == "" || !pelicanPublicModelName.MatchString(modelName) || item.ID <= 0 || item.GeneratedAt.IsZero() || counts[family] >= 20 {
+		_, public := models[modelName]
+		if !public || family == "" || !pelicanPublicModelName.MatchString(modelName) || item.ID <= 0 || item.GeneratedAt.IsZero() || counts[family] >= 20 {
 			continue
 		}
 		mac := hmac.New(sha256.New, []byte(key))
-		fmt.Fprintf(mac, "pelican-preview:%d:%d", item.ID, item.GeneratedAt.UnixNano())
+		fmt.Fprintf(mac, "pelican-media-v1:%d", item.ID)
 		ref := hex.EncodeToString(mac.Sum(nil)[:16])
 		if _, exists := s.ids[ref]; exists {
 			continue
@@ -228,13 +241,13 @@ func (s *pelicanSnapshot) collect(manifest pelicanManifest, key string) {
 			effort = ""
 		}
 		counts[family]++
-		s.ids[ref] = item.ID
+		s.ids[ref] = struct{}{}
 		s.results = append(s.results, PelicanResult{ref, family, modelName, effort, max(0, item.LatencyMS), item.GeneratedAt.UTC().Truncate(time.Second)})
 	}
 }
 
-func (p *pelicanShowcase) preview(ctx context.Context, ref string) ([]byte, error) {
-	if len(ref) != 32 {
+func (p *pelicanShowcase) preview(ctx context.Context, ref string) (*os.File, error) {
+	if p.media == "" || len(ref) != 32 {
 		return nil, ErrPelicanPreviewNotFound
 	}
 	if _, err := hex.DecodeString(ref); err != nil {
@@ -244,41 +257,20 @@ func (p *pelicanShowcase) preview(ctx context.Context, ref string) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
-	id, ok := snapshot.ids[ref]
-	if !ok {
+	if _, ok := snapshot.ids[ref]; !ok {
 		return nil, ErrPelicanPreviewNotFound
 	}
-	load := p.loads.DoChan(ref, func() (any, error) {
-		p.mu.Lock()
-		svg, cached := snapshot.previews[ref]
-		p.mu.Unlock()
-		if !cached {
-			var item pelicanSourceResult
-			if err := p.fetch(fmt.Sprintf("/items/%d", id), &item); err != nil {
-				return nil, err
-			}
-			if item.ID != id {
-				return nil, ErrPelicanPreviewNotFound
-			}
-			svg = pelicanArtworkHTML(item.Response)
-			p.mu.Lock()
-			if p.cache.ids[ref] == id {
-				p.cache.previews[ref] = svg
-			}
-			p.mu.Unlock()
-		}
-		if len(svg) == 0 {
-			return nil, ErrPelicanPreviewNotFound
-		}
-		return svg, nil
-	})
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case result := <-load:
-		if result.Err != nil {
-			return nil, result.Err
-		}
-		return result.Val.([]byte), nil
+	file, err := os.Open(filepath.Join(p.media, ref+".webm"))
+	if err != nil {
+		return nil, ErrPelicanPreviewNotFound
 	}
+	info, err := file.Stat()
+	var header [4]byte
+	_, readErr := file.ReadAt(header[:], 0)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > pelicanMediaLimit ||
+		readErr != nil || header != [4]byte{0x1a, 0x45, 0xdf, 0xa3} {
+		file.Close()
+		return nil, ErrPelicanPreviewNotFound
+	}
+	return file, nil
 }

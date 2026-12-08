@@ -1,0 +1,11 @@
+[Unit]
+Description=Render new Pelican showcase artwork
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/snow-new-api/pelican-showcase/pelican-renderer/refresh.py /opt/snow-new-api/pelican-showcase
+TimeoutStartSec=285
+Nice=10
+UMask=0077

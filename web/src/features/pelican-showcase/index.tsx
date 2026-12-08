@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Bird, Clock3, ImageOff, Timer } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AuthenticatedLayout } from '@/components/layout/components/authenticated-layout'
@@ -42,9 +42,36 @@ const effortLabels: Record<NonNullable<PelicanResult['effort']>, string> = {
   none: 'None',
 }
 
-function PelicanArtwork(props: { result: PelicanResult; label: string }) {
+function PelicanArtwork(props: {
+  result: PelicanResult
+  label: string
+  refreshedAt: number
+  expanded?: boolean
+}) {
   const { t } = useTranslation()
-  const [unavailable, setUnavailable] = useState(false)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [failedAt, setFailedAt] = useState(0)
+  const unavailable = failedAt === props.refreshedAt
+  const source = `/api/pelican-showcase/preview/${props.result.preview_id}`
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video || unavailable || props.expanded) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        if (!video.getAttribute('src')) video.src = source
+        if (!reducedMotion.matches) void video.play().catch(() => {})
+      } else {
+        video.pause()
+      }
+    })
+    observer.observe(video)
+    return () => {
+      observer.disconnect()
+      video.pause()
+    }
+  }, [props.expanded, source, unavailable])
 
   if (unavailable) {
     return (
@@ -56,21 +83,25 @@ function PelicanArtwork(props: { result: PelicanResult; label: string }) {
   }
 
   return (
-    <iframe
-      className='h-full w-full border-0'
-      src={`/api/pelican-showcase/preview/${props.result.preview_id}`}
-      title={props.label}
-      sandbox='allow-scripts'
-      referrerPolicy='no-referrer'
-      loading='lazy'
-      onError={() => setUnavailable(true)}
+    <video
+      ref={videoRef}
+      className='h-full w-full rounded-md object-contain'
+      aria-label={props.label}
+      src={props.expanded ? source : undefined}
+      preload='metadata'
+      muted
+      playsInline
+      loop
+      controls={props.expanded}
+      autoPlay={props.expanded}
+      onError={() => setFailedAt(props.refreshedAt)}
     />
   )
 }
 
 function PelicanCard(props: {
   result: PelicanResult
-  family: string
+  refreshedAt: number
   dateFormat: Intl.DateTimeFormat
   latencyFormat: Intl.NumberFormat
 }) {
@@ -86,25 +117,33 @@ function PelicanCard(props: {
           aria-label={label}
           className='bg-muted/60 hover:bg-muted focus-visible:ring-ring block aspect-[4/3] w-full cursor-zoom-in overflow-hidden border-b p-2 focus-visible:ring-2 focus-visible:ring-inset'
         >
-          <PelicanArtwork result={result} label={label} />
+          <PelicanArtwork
+            result={result}
+            label={label}
+            refreshedAt={props.refreshedAt}
+          />
         </DialogTrigger>
         <DialogContent className='sm:max-w-3xl'>
           <DialogTitle>{label}</DialogTitle>
           <div className='bg-muted/60 h-[min(65svh,600px)] rounded-lg p-3'>
-            <PelicanArtwork result={result} label={label} />
+            <PelicanArtwork
+              result={result}
+              label={label}
+              refreshedAt={props.refreshedAt}
+              expanded
+            />
           </div>
         </DialogContent>
       </Dialog>
       <div className='text-muted-foreground space-y-2 px-3 py-3 text-xs'>
-        <div className='flex items-start justify-between gap-2'>
-          <span className='text-foreground min-w-0 break-all font-mono text-sm'>
+        <div className='flex flex-wrap items-start justify-between gap-x-2 gap-y-1'>
+          <span className='text-foreground min-w-0 break-words font-mono text-sm'>
             {result.model}
           </span>
-          {result.effort && (
-            <span className='bg-muted text-foreground shrink-0 rounded-sm px-1.5 py-0.5'>
-              {t('Reasoning Effort')}: {t(effortLabels[result.effort])}
-            </span>
-          )}
+          <span className='bg-muted text-foreground rounded-sm px-1.5 py-0.5'>
+            {t('Pelican reasoning effort')}{' '}
+            {result.effort ? t(effortLabels[result.effort]) : '—'}
+          </span>
         </div>
         <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1'>
           <time
@@ -116,7 +155,8 @@ function PelicanCard(props: {
           </time>
           <span className='inline-flex items-center gap-1.5 tabular-nums'>
             <Timer className='size-3.5' aria-hidden='true' />
-            {t('Duration')}: {props.latencyFormat.format(result.latency_ms / 1000)}
+            {t('Duration')}{' '}
+            {props.latencyFormat.format(result.latency_ms / 1000)}
           </span>
         </div>
       </div>
@@ -175,6 +215,7 @@ function PelicanGallery() {
   const latencyFormat = new Intl.NumberFormat(locale, {
     style: 'unit',
     unit: 'second',
+    minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   })
 
@@ -205,7 +246,7 @@ function PelicanGallery() {
                   <PelicanCard
                     key={result.preview_id}
                     result={result}
-                    family={family.label}
+                    refreshedAt={query.dataUpdatedAt}
                     dateFormat={dateFormat}
                     latencyFormat={latencyFormat}
                   />

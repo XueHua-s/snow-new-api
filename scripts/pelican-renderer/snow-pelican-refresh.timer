@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Pelican showcase videos
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=2min
+Unit=snow-pelican-refresh.service
+
+[Install]
+WantedBy=timers.target

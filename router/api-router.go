@@ -14,7 +14,7 @@ import (
 func SetApiRouter(router *gin.Engine) {
 	apiRouter := router.Group("/api")
 	apiRouter.Use(middleware.RouteTag("api"))
-	apiRouter.Use(gzip.Gzip(gzip.DefaultCompression))
+	apiRouter.Use(gzip.Gzip(gzip.DefaultCompression, gzip.WithExcludedPaths([]string{"/api/pelican-showcase/preview/"})))
 	apiRouter.Use(middleware.BodyStorageCleanup()) // 清理请求体存储
 	apiRouter.Use(middleware.GlobalAPIRateLimit())
 	anonymousRequestBodyLimit := middleware.AnonymousRequestBodyLimit()
@@ -45,6 +45,7 @@ func SetApiRouter(router *gin.Engine) {
 		apiRouter.GET("/usage-leaderboard", middleware.UserAuth(), controller.GetUsageLeaderboard)
 		apiRouter.GET("/pelican-showcase", controller.GetPelicanShowcase)
 		apiRouter.GET("/pelican-showcase/preview/:ref", controller.GetPelicanShowcasePreview)
+		apiRouter.HEAD("/pelican-showcase/preview/:ref", controller.GetPelicanShowcasePreview)
 		apiRouter.GET("/verification", middleware.EmailVerificationRateLimit(), middleware.TurnstileCheck(), controller.SendEmailVerification)
 		apiRouter.GET("/reset_password", middleware.CriticalRateLimit(), middleware.TurnstileCheck(), controller.SendPasswordResetEmail)
 		apiRouter.POST("/user/reset", middleware.CriticalRateLimit(), anonymousRequestBodyLimit, controller.ResetPassword)

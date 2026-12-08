@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/service"
@@ -20,7 +21,7 @@ func GetPelicanShowcase(c *gin.Context) {
 }
 
 func GetPelicanShowcasePreview(c *gin.Context) {
-	svg, err := service.PelicanShowcasePreview(c.Request.Context(), c.Param("ref"))
+	media, err := service.PelicanShowcasePreview(c.Request.Context(), c.Param("ref"))
 	c.Header("Cache-Control", "no-store")
 	if errors.Is(err, service.ErrPelicanPreviewNotFound) {
 		c.Status(http.StatusNotFound)
@@ -30,7 +31,9 @@ func GetPelicanShowcasePreview(c *gin.Context) {
 		c.Status(http.StatusServiceUnavailable)
 		return
 	}
-	c.Header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'")
+	defer media.Close()
+	c.Header("Content-Security-Policy", "default-src 'none'; sandbox")
 	c.Header("X-Content-Type-Options", "nosniff")
-	c.Data(http.StatusOK, "text/html; charset=utf-8", svg)
+	c.Header("Content-Type", "video/webm")
+	http.ServeContent(c.Writer, c.Request, "pelican.webm", time.Time{}, media)
 }
