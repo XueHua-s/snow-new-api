@@ -1,5 +1,10 @@
 {
   "translation": {
+    "Pelican Showcase": "鹈鹕智测",
+    "Pelican artwork preview": "鹈鹕作品预览",
+    "Pelican preview unavailable": "暂无作品预览",
+    "Pelican results could not be loaded.": "鹈鹕智测结果加载失败。",
+    "No Pelican results yet.": "暂无测试结果。",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

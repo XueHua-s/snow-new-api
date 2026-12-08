@@ -43,6 +43,8 @@ func SetApiRouter(router *gin.Engine) {
 		}
 		apiRouter.GET("/rankings", middleware.HeaderNavModuleAuth("rankings"), controller.GetRankings)
 		apiRouter.GET("/usage-leaderboard", middleware.UserAuth(), controller.GetUsageLeaderboard)
+		apiRouter.GET("/pelican-showcase", controller.GetPelicanShowcase)
+		apiRouter.GET("/pelican-showcase/preview/:ref", controller.GetPelicanShowcasePreview)
 		apiRouter.GET("/verification", middleware.EmailVerificationRateLimit(), middleware.TurnstileCheck(), controller.SendEmailVerification)
 		apiRouter.GET("/reset_password", middleware.CriticalRateLimit(), middleware.TurnstileCheck(), controller.SendPasswordResetEmail)
 		apiRouter.POST("/user/reset", middleware.CriticalRateLimit(), anonymousRequestBodyLimit, controller.ResetPassword)

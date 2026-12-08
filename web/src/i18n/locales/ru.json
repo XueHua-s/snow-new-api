@@ -1,5 +1,10 @@
 {
   "translation": {
+    "Pelican Showcase": "Галерея «Пеликан»",
+    "Pelican artwork preview": "Предпросмотр работы «Пеликан»",
+    "Pelican preview unavailable": "Предпросмотр недоступен",
+    "Pelican results could not be loaded.": "Не удалось загрузить результаты «Пеликан».",
+    "No Pelican results yet.": "Результатов теста пока нет.",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

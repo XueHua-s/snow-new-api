@@ -1,5 +1,10 @@
 {
   "translation": {
+    "Pelican Showcase": "ペリカンテスト",
+    "Pelican artwork preview": "ペリカン作品のプレビュー",
+    "Pelican preview unavailable": "プレビューを表示できません",
+    "Pelican results could not be loaded.": "ペリカンテスト結果を読み込めませんでした。",
+    "No Pelican results yet.": "テスト結果はまだありません。",
     "360": "360",
     "1000": "1000",
     "10000": "10000",
