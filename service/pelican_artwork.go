@@ -213,7 +213,7 @@ var (
 	pelicanDataValue = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._:#(),%+-]{0,127}$`)
 )
 
-const pelicanStorageBootstrap = `(()=>{const memory=new Map();const storage={getItem:key=>memory.has(String(key))?memory.get(String(key)):null,setItem:(key,value)=>memory.set(String(key),String(value)),removeItem:key=>memory.delete(String(key)),clear:()=>memory.clear(),key:index=>Array.from(memory.keys())[index]??null};try{Object.defineProperty(window,"localStorage",{value:storage,configurable:false})}catch{}try{Object.defineProperty(window,"sessionStorage",{value:storage,configurable:false})}catch{}})();`
+const pelicanStorageBootstrap = `(()=>{const memory=new Map();const storage={getItem:key=>memory.has(String(key))?memory.get(String(key)):null,setItem:(key,value)=>memory.set(String(key),String(value)),removeItem:key=>memory.delete(String(key)),clear:()=>memory.clear(),key:index=>Array.from(memory.keys())[index]??null};window.__pelicanLocalStorage=storage;window.__pelicanSessionStorage=storage})();`
 
 // pelicanArtworkHTML retains artwork styles and inline animation code while
 // constraining every document to a network-isolated, script sandbox.
@@ -333,7 +333,7 @@ func appendPelicanNodes(destination, source *html.Node) {
 				}
 				for child := source.FirstChild; child != nil; child = child.NextSibling {
 					if child.Type == html.TextNode {
-						node.AppendChild(&html.Node{Type: html.TextNode, Data: child.Data})
+						node.AppendChild(&html.Node{Type: html.TextNode, Data: pelicanScriptText(child.Data)})
 					}
 				}
 				destination.AppendChild(node)
@@ -462,4 +462,9 @@ func pelicanInlineScript(script *html.Node) bool {
 		}
 	}
 	return true
+}
+
+func pelicanScriptText(value string) string {
+	value = regexp.MustCompile(`\blocalStorage\b`).ReplaceAllString(value, "__pelicanLocalStorage")
+	return regexp.MustCompile(`\bsessionStorage\b`).ReplaceAllString(value, "__pelicanSessionStorage")
 }
