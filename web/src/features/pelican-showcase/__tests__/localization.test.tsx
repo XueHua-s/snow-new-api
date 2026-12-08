@@ -21,6 +21,8 @@ describe('Pelican showcase localization', () => {
       {
         preview_id: '36fc023f07c80ea224d07ba5e947b7638',
         family: 'gpt',
+        model: 'gpt-6.2-sol',
+        effort: 'xhigh',
         latency_ms: 1250,
         generated_at: generatedAt,
       },
@@ -34,16 +36,21 @@ describe('Pelican showcase localization', () => {
       </I18nextProvider>
     )
 
-    const date = new Intl.DateTimeFormat(locale, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(generatedAt))
     const latency = new Intl.NumberFormat(locale, {
       style: 'unit',
       unit: 'second',
       maximumFractionDigits: 1,
     }).format(1.25)
-    expect(screen.getByText(date)).toHaveAttribute('datetime', generatedAt)
-    expect(screen.getByText(latency)).toBeVisible()
+    expect(screen.getByRole('time')).toHaveAttribute('datetime', generatedAt)
+    expect(screen.getByRole('time')).toHaveTextContent('08:00')
+    expect(screen.getByRole('article')).toHaveTextContent(latency.slice(0, 3))
+    expect(screen.getByText('gpt-6.2-sol')).toBeVisible()
+    expect(screen.getByText(/极高|極高|Very High/)).toBeVisible()
+    expect(screen.getByText(/北京时间|北京時間|Beijing time/)).toBeVisible()
+    expect(screen.getByText(/耗时|Duration/)).toBeVisible()
+    expect(screen.getByTitle(/gpt-6.2-sol/)).toHaveAttribute(
+      'sandbox',
+      'allow-scripts'
+    )
   })
 })

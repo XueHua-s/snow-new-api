@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -29,10 +30,13 @@ var ErrPelicanPreviewNotFound = errors.New("pelican preview unavailable")
 type PelicanResult struct {
 	PreviewID   string    `json:"preview_id"`
 	Family      string    `json:"family"`
+	Model       string    `json:"model"`
 	Effort      string    `json:"effort,omitempty"`
 	LatencyMS   int64     `json:"latency_ms"`
 	GeneratedAt time.Time `json:"generated_at"`
 }
+
+var pelicanPublicModelName = regexp.MustCompile(`^(?:gpt|claude|gemini)-[a-z0-9][a-z0-9.-]{0,119}$`)
 
 type pelicanSourceResult struct {
 	ID          int64     `json:"id"`
@@ -209,7 +213,8 @@ func (s *pelicanSnapshot) collect(manifest pelicanManifest, key string) {
 	counts := make(map[string]int)
 	for _, item := range items {
 		family := publicPelicanFamily(item.ModelID)
-		if family == "" || item.ID <= 0 || item.GeneratedAt.IsZero() || counts[family] >= 20 {
+		modelName := strings.TrimSpace(item.ModelID)
+		if family == "" || !pelicanPublicModelName.MatchString(modelName) || item.ID <= 0 || item.GeneratedAt.IsZero() || counts[family] >= 20 {
 			continue
 		}
 		mac := hmac.New(sha256.New, []byte(key))
@@ -224,7 +229,7 @@ func (s *pelicanSnapshot) collect(manifest pelicanManifest, key string) {
 		}
 		counts[family]++
 		s.ids[ref] = item.ID
-		s.results = append(s.results, PelicanResult{ref, family, effort, max(0, item.LatencyMS), item.GeneratedAt.UTC().Truncate(time.Second)})
+		s.results = append(s.results, PelicanResult{ref, family, modelName, effort, max(0, item.LatencyMS), item.GeneratedAt.UTC().Truncate(time.Second)})
 	}
 }
 
@@ -255,7 +260,7 @@ func (p *pelicanShowcase) preview(ctx context.Context, ref string) ([]byte, erro
 			if item.ID != id {
 				return nil, ErrPelicanPreviewNotFound
 			}
-			svg = pelicanArtworkSVG(item.Response)
+			svg = pelicanArtworkHTML(item.Response)
 			p.mu.Lock()
 			if p.cache.ids[ref] == id {
 				p.cache.previews[ref] = svg

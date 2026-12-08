@@ -25,9 +25,21 @@ const families = [
 type PelicanResult = {
   preview_id: string
   family: (typeof families)[number]['id']
+  model: string
   effort?: string
   latency_ms: number
   generated_at: string
+}
+
+const effortLabels: Record<NonNullable<PelicanResult['effort']>, string> = {
+  minimal: 'Minimal',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'Very High',
+  max: 'Maximum',
+  adaptive: 'Adaptive',
+  none: 'None',
 }
 
 function PelicanArtwork(props: { result: PelicanResult; label: string }) {
@@ -44,10 +56,11 @@ function PelicanArtwork(props: { result: PelicanResult; label: string }) {
   }
 
   return (
-    <img
-      className='h-full w-full object-contain'
+    <iframe
+      className='h-full w-full border-0'
       src={`/api/pelican-showcase/preview/${props.result.preview_id}`}
-      alt={props.label}
+      title={props.label}
+      sandbox='allow-scripts'
       referrerPolicy='no-referrer'
       loading='lazy'
       onError={() => setUnavailable(true)}
@@ -63,7 +76,7 @@ function PelicanCard(props: {
 }) {
   const { t } = useTranslation()
   const result = props.result
-  const label = `${props.family} · ${t('Pelican artwork preview')}`
+  const label = `${result.model} · ${t('Pelican artwork preview')}`
   const time = props.dateFormat.format(new Date(result.generated_at))
 
   return (
@@ -82,23 +95,30 @@ function PelicanCard(props: {
           </div>
         </DialogContent>
       </Dialog>
-      <div className='text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 text-xs'>
-        <time
-          dateTime={result.generated_at}
-          className='inline-flex items-center gap-1.5'
-        >
-          <Clock3 className='size-3.5' aria-hidden='true' />
-          {time}
-        </time>
-        <span className='inline-flex items-center gap-1.5 tabular-nums'>
-          <Timer className='size-3.5' aria-hidden='true' />
-          {props.latencyFormat.format(result.latency_ms / 1000)}
-        </span>
-        {result.effort && (
-          <span className='bg-muted text-foreground ms-auto rounded-sm px-1.5 py-0.5 font-mono'>
-            {result.effort}
+      <div className='text-muted-foreground space-y-2 px-3 py-3 text-xs'>
+        <div className='flex items-start justify-between gap-2'>
+          <span className='text-foreground min-w-0 break-all font-mono text-sm'>
+            {result.model}
           </span>
-        )}
+          {result.effort && (
+            <span className='bg-muted text-foreground shrink-0 rounded-sm px-1.5 py-0.5'>
+              {t('Reasoning Effort')}: {t(effortLabels[result.effort])}
+            </span>
+          )}
+        </div>
+        <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1'>
+          <time
+            dateTime={result.generated_at}
+            className='inline-flex items-center gap-1.5'
+          >
+            <Clock3 className='size-3.5' aria-hidden='true' />
+            {time} · {t('Beijing time')}
+          </time>
+          <span className='inline-flex items-center gap-1.5 tabular-nums'>
+            <Timer className='size-3.5' aria-hidden='true' />
+            {t('Duration')}: {props.latencyFormat.format(result.latency_ms / 1000)}
+          </span>
+        </div>
       </div>
     </article>
   )
@@ -149,6 +169,8 @@ function PelicanGallery() {
   const dateFormat = new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: 'Asia/Shanghai',
+    hour12: false,
   })
   const latencyFormat = new Intl.NumberFormat(locale, {
     style: 'unit',

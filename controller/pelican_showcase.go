@@ -30,7 +30,7 @@ func GetPelicanShowcasePreview(c *gin.Context) {
 		c.Status(http.StatusServiceUnavailable)
 		return
 	}
-	c.Header("Content-Security-Policy", "default-src 'none'; sandbox")
+	c.Header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'")
 	c.Header("X-Content-Type-Options", "nosniff")
-	c.Data(http.StatusOK, "image/svg+xml; charset=utf-8", svg)
+	c.Data(http.StatusOK, "text/html; charset=utf-8", svg)
 }
